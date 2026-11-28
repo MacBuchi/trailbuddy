@@ -32,12 +32,9 @@ import '../offline_areas/height_tiles.dart'
     show hysteresisClimb, kClimbHysteresisM;
 import 'watch_branches.dart';
 
-/// Fassung des Protokolls (`v`); die Uhr lehnt eine andere ab. 2 seit
-/// dem Packen (#449, 2026-11-05), 3 seit dem Speicher im „hallo", den
-/// Werten des Handys (`nv`) und der Antwort „keine Navigation" (#659, #671,
-/// #672; 2026-11-28 — die Uhr-App ist eine Entwickler-App, es gibt keine
-/// älteren Stände zu bedienen, also auch keine Versionsweichen mehr).
-const kWatchProtocol = 3;
+/// Gemeinsames Nachrichtenformat von Handy und Uhr. Protokoll 4 ergänzt
+/// die gestaffelte Live-Übertragung (#673).
+const kWatchProtocol = 4;
 
 /// So weit darf ein Schritt in 1e-5° gehen, damit er in 16 Bit passt —
 /// in der Länge bei 47° gut 240 m. Längere Abschnitte teilt [watchRouteOf].
@@ -58,11 +55,10 @@ const kWatchBranchBytes = kWatchPointBytes * 3 ~/ 4;
 /// Aufnahme der Fahrt (3,0 KB) und das Stück einer zweiten Route samt der
 /// Prüfung in `PhoneRoute.take` (4 KB + 16 B je Zahl, mit Nachricht) — die
 /// Uhr nimmt während der Fahrt eine zweite gleich große Route an.
-/// Kettenstand (#671, fēnix 5, Stücke zu [kWatchPartInts]): frei beim
-/// „hallo" 36,9 KB; 900 Punkte gehen samt Wechsel (frei mit Aufnahme
-/// 15,8 KB), 1000 nicht (13,3 KB, `x` mem). Mit 19 KB sind es 830 — 70
-/// Punkte Luft.
-const kWatchReserveBytes = 19 * 1024;
+/// Protokoll 4 (#673, fēnix 5): frei beim „hallo" 27,5 KiB. Bei 900
+/// Punkten greift während der Aufnahme die Speicherschranke beim Wechsel.
+/// Die Reserve im Kettenstand der neuen App ergibt 320 Punkte.
+const kWatchReserveBytes = 21 * 1024;
 
 /// Ohne „hallo" mit Speicher (die Uhr hat sich in diesem Lauf noch nicht
 /// gemeldet): so viele Punkte — nicht mehr, als die fēnix 5 im Kettenstand
@@ -111,6 +107,9 @@ const kWatchNameChars = 24;
 /// Art der Nachricht (`t`): ein Stück Route, die Bestwerte, die Frage
 /// „welche Route hast du?" an die Uhr; zurück „gespeichert" und „hallo".
 const kWatchRoutePart = 'r';
+const kWatchDetail = 'f';
+const kWatchDetailAck = 'fa';
+const kWatchDetailProgress = 'fp';
 const kWatchBests = 'b';
 const kWatchQuery = 'q';
 const kWatchStored = 'ok';
@@ -206,9 +205,6 @@ const kWatchErrCrash = 'crash';
 /// Das Stück passte nicht zur Form.
 const kWatchErrBad = 'bad';
 
-/// Das Stück hatte eine andere Fassung (`v` steht in der Antwort).
-const kWatchErrVersion = 'ver';
-
 /// Packt zwei Werte mit 16 Bit Vorzeichen in eine 32-Bit-Zahl, wie
 /// `PhoneRoute.unpackHi/unpackLo` sie auf der Uhr wieder auspacken. Auch
 /// im Web (32-Bit-Schieben ohne Vorzeichen) eine Zahl mit Vorzeichen —
@@ -235,16 +231,6 @@ Map<String, Object> watchPositionOf(LatLng p) => {
 /// Meldet die Uhr ihr eigenes GPS ([kWatchHasGps])?
 bool watchHasGps(Object? message) =>
     message is Map && message['t'] == kWatchHasGps;
-
-/// Welche Seite ist veraltet, wenn die Uhr mit Fassung [v] spricht? Null,
-/// wenn sie passt; ohne Fassung gilt die Uhr als veraltet.
-WatchOutdated? watchOutdatedOf(int? v) {
-  if (v == kWatchProtocol) return null;
-  if (v == null || v < kWatchProtocol) return WatchOutdated.watch;
-  return WatchOutdated.phone;
-}
-
-enum WatchOutdated { watch, phone }
 
 /// Die Route für die Uhr, noch nicht in Stücken.
 class WatchRoute {
@@ -436,6 +422,7 @@ WatchRoute? watchRouteOf(
   List<WatchBranch> branches = const [],
   int maxPoints = kWatchDefaultPoints,
   String name = '',
+  bool allowCut = true,
 }) {
   if (points.length < 2) return null;
   final track = [for (final p in points) TrackPoint(p.latitude, p.longitude)];
@@ -450,10 +437,8 @@ WatchRoute? watchRouteOf(
   }
   if (!(cum.last > 0)) return null;
   // Die Stummel kosten mit: Was sie belegen, fehlt der Linie.
-  final budget = math.max(
-    2,
-    maxPoints - branches.length * kWatchBranchBytes ~/ kWatchPointBytes,
-  );
+  final branchCost = branches.length * kWatchBranchBytes ~/ kWatchPointBytes;
+  final budget = math.max(2, maxPoints - branchCost);
   final allFixed = {
     for (final b in branches)
       if (b.index >= 0 && b.index < points.length) b.index,
@@ -488,7 +473,27 @@ WatchRoute? watchRouteOf(
   var last = points.length - 1;
   var fitted = fit(last);
   double? cutM;
-  if (fitted.tol > kWatchMaxTolM) {
+  if (!allowCut && fitted.line.e5.length > budget && branches.isNotEmpty) {
+    return watchRouteOf(
+      points,
+      sections,
+      heights: heights,
+      maxPoints: maxPoints,
+      name: name,
+      allowCut: false,
+    );
+  }
+  if (!allowCut && fitted.line.e5.length > budget && heights != null) {
+    return watchRouteOf(
+      points,
+      sections,
+      maxPoints: maxPoints,
+      name: name,
+      allowCut: false,
+    );
+  }
+  if (!allowCut && fitted.line.e5.length > budget) return null;
+  if (allowCut && fitted.tol > kWatchMaxTolM) {
     // Die längste Anfangsstrecke, die mit höchstens kWatchMaxTolM passt.
     var lo = 1, hi = last;
     while (lo < hi) {
@@ -566,6 +571,330 @@ WatchRoute? watchRouteOf(
     cutM: cutM,
     secOf: secOf,
   );
+}
+
+/// Ein Live-Fenster hält die Originalmeter über Basis und Details hinweg.
+/// Ein längerer Kurs erhält mehrere überlappende Basen.
+const kWatchBasePoints = 180;
+const kWatchWindowAheadM = 1000;
+const kWatchWindowBehindM = 500;
+const _windowAnchorM = 500;
+
+class WatchWindowBase {
+  WatchWindowBase(this.route, this.alongM, this._indices, this._startClimb);
+
+  final WatchRoute route;
+  final List<int> alongM;
+  final List<int> _indices;
+  final int? _startClimb;
+
+  Map<String, Object> part({String? previousId}) => {
+    ...route.toJson(),
+    't': kWatchRoutePart,
+    'p': 0,
+    'n': 1,
+    'w': 1,
+    'am': alongM,
+    'hc': ?_startClimb,
+    'prev': ?previousId,
+  };
+}
+
+class WatchWindowDetail {
+  WatchWindowDetail(this.message, this.end, this.extraBytes);
+
+  final Map<String, Object> message;
+  final int end;
+  final int extraBytes;
+}
+
+class WatchWindowPlan {
+  WatchWindowPlan(
+    List<LatLng> points,
+    this._sections, {
+    String name = '',
+    int climbM = 0,
+  }) : _name = _short(name),
+       _climbM = climbM,
+       _heightDistances = null,
+       _heights = null,
+       _points = [],
+       _meters = [],
+       _anchors = {} {
+    if (points.isEmpty) return;
+    _points.add(points.first);
+    _meters.add(0);
+    var originM = 0.0;
+    var nextAnchorM = _windowAnchorM.toDouble();
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1], b = points[i];
+      final d = geo.distanceMeters(
+        a.latitude,
+        a.longitude,
+        b.latitude,
+        b.longitude,
+      );
+      // Interpolation verhindert riesige unteilbare Geraden. Die Teilung
+      // bleibt auf der ursprünglichen Linie, auch wenn sie viele km lang ist.
+      while (nextAnchorM <= originM + d) {
+        final t = (nextAnchorM - originM) / d;
+        _points.add(
+          LatLng(
+            a.latitude + (b.latitude - a.latitude) * t,
+            a.longitude + (b.longitude - a.longitude) * t,
+          ),
+        );
+        _meters.add(nextAnchorM);
+        _anchors.add(_points.length - 1);
+        nextAnchorM += _windowAnchorM;
+      }
+      originM += d;
+      if (originM > _meters.last) {
+        _points.add(b);
+        _meters.add(originM);
+      }
+    }
+  }
+
+  WatchWindowPlan._(
+    this._points,
+    this._meters,
+    this._anchors,
+    this._sections,
+    this._name,
+    this._climbM,
+    this._heightDistances,
+    this._heights,
+  );
+
+  WatchWindowPlan forRoute(
+    NavSections sections, {
+    required String name,
+    required int climbM,
+    List<double>? heightDistances,
+    List<double>? heights,
+  }) => WatchWindowPlan._(
+    _points,
+    _meters,
+    _anchors,
+    sections,
+    _short(name),
+    climbM,
+    heightDistances,
+    heights,
+  );
+
+  final NavSections _sections;
+  final String _name;
+  final int _climbM;
+  final List<double>? _heightDistances;
+  final List<double>? _heights;
+  final List<LatLng> _points;
+  final List<double> _meters;
+  final Set<int> _anchors;
+
+  WatchWindowBase? base({double fromM = 0, int maxPoints = kWatchBasePoints}) {
+    if (_points.length < 2 || fromM >= _meters.last) return null;
+    final first = math.min(_nearest(_meters, fromM), _points.length - 2);
+    final budget = math.min(kWatchBasePoints, maxPoints);
+    final distances = _heightDistances, heights = _heights;
+    final withHeights =
+        distances != null &&
+        heights != null &&
+        distances.length >= 2 &&
+        distances.length == heights.length;
+    final climbAtStart = withHeights
+        ? climbAfter(distances, heights, 0, untilM: _meters[first])?.round()
+        : null;
+    final anchors = {
+      ..._anchors,
+      for (final s in _sections.ridden) ...[
+        _nearest(_meters, s.startM),
+        _nearest(_meters, s.endM),
+      ],
+    };
+    WatchWindowBase? fit(int last) {
+      final fixed = {
+        for (final i in anchors)
+          if (i > first && i < last) i - first,
+      };
+      if (fixed.length + 2 > budget) return null;
+      final simplified = watchSimplify(
+        _points.sublist(first, last + 1),
+        fixed,
+        maxPoints: budget,
+        minTolM: kWatchMaxTolM,
+      );
+      final indices = [for (final i in simplified.kept) first + i];
+      if (indices.length > budget || simplified.tolM > kWatchMaxTolM) {
+        return null;
+      }
+      final along = [for (final i in indices) _meters[i].round()];
+      final sec = <List<Object>>[];
+      final secOf = <NavTrailSection>[];
+      final exact = [for (final i in indices) _meters[i]];
+      for (final s in _sections.ridden) {
+        if (s.endM <= exact.first || s.startM >= exact.last) continue;
+        final lo = _nearest(exact, s.startM), hi = _nearest(exact, s.endM);
+        if (hi <= lo) continue;
+        sec.add([lo, hi, watchGrade(s), _short(s.name)]);
+        secOf.add(s);
+      }
+      final pts = _deltas(indices);
+      final end = _meters[last];
+      final route = WatchRoute(
+        id: watchRouteId([...pts, ...along, _meters.last.round()]),
+        pts: pts,
+        ele: withHeights
+            ? [for (final m in exact) _heightAt(distances, heights, m)]
+            : null,
+        sec: sec,
+        secOf: secOf,
+        name: _name,
+        lengthM: _meters.last.round(),
+        climbM: _climbM,
+        cutM: last < _points.length - 1 ? end : null,
+      );
+      // am zählt mit. Eine Basis muss ankommen, bevor die Uhr Details braucht.
+      final elevationInts = withHeights ? (route.pointCount + 1) ~/ 2 : 0;
+      if (2 * route.pointCount + elevationInts + route._headInts() + 5 >
+          kWatchPartInts) {
+        return null;
+      }
+      return WatchWindowBase(route, along, indices, climbAtStart);
+    }
+
+    var lo = first + 1, hi = _points.length - 1;
+    final whole = fit(hi);
+    if (whole != null) return whole;
+    WatchWindowBase? best;
+    while (lo <= hi) {
+      final mid = (lo + hi) ~/ 2;
+      final piece = fit(mid);
+      if (piece == null) {
+        hi = mid - 1;
+      } else {
+        best = piece;
+        lo = mid + 1;
+      }
+    }
+    return best;
+  }
+
+  /// Originalpunkte eines Detailabschnitts, in deren Indizes der Graph
+  /// die Stummel zurückgibt.
+  List<LatLng> detailLine(WatchWindowBase base, int start, int end) =>
+      _points.sublist(base._indices[start], base._indices[end] + 1);
+
+  int detailEnd(WatchWindowBase base, int start) {
+    var end = start + 1;
+    while (end + 1 < base.alongM.length &&
+        base.alongM[end + 1] - base.alongM[start] <= _windowAnchorM &&
+        end - start < 60) {
+      end++;
+    }
+    return end;
+  }
+
+  WatchWindowDetail? detail(
+    WatchWindowBase base, {
+    required int start,
+    required int sequence,
+    required int drop,
+    int? end,
+    List<WatchBranch> branches = const [],
+    int maxExtraBytes = 1 << 30,
+  }) {
+    if (start + 1 >= base.alongM.length) return null;
+    final stop = end ?? detailEnd(base, start);
+    final lo = base._indices[start];
+    final points = detailLine(base, start, stop);
+    final coarsePoints = stop - start + 1;
+    final fixed = {for (var a = start; a <= stop; a++) base._indices[a] - lo};
+    final stubs = <WatchBranch>[];
+    // Die Kreuzungen bleiben als Punkte erhalten. Bei knappem Speicher
+    // passt ein Teil der Stummel noch neben die grobe Linie.
+    for (final b in branches) {
+      if (b.index < 0 || b.index >= points.length) continue;
+      final requiredPoints = fixed.length + (fixed.contains(b.index) ? 0 : 1);
+      final requiredStubs = stubs.length + 1;
+      if (2 * (requiredPoints + requiredStubs) + 12 > kWatchPartInts ||
+          (requiredPoints - coarsePoints) * kWatchPointBytes +
+                  requiredStubs * kWatchBranchBytes >
+              maxExtraBytes) {
+        continue;
+      }
+      fixed.add(b.index);
+      stubs.add(b);
+    }
+    final maxPoints = math.min(
+      (kWatchPartInts - 12) ~/ 2 - stubs.length,
+      (maxExtraBytes - stubs.length * kWatchBranchBytes) ~/ kWatchPointBytes +
+          coarsePoints,
+    );
+    if (maxPoints < fixed.length || maxExtraBytes < 0) return null;
+    final detail = watchSimplify(points, fixed, maxPoints: maxPoints);
+    final indices = [for (final i in detail.kept) i + lo];
+    final localAt = {
+      for (var i = 0; i < indices.length; i++) indices[i] - lo: i,
+    };
+    final line = WatchRoute(
+      id: base.route.id,
+      pts: _deltas(indices),
+      ele: null,
+      sec: const [],
+      br: [
+        for (final b in stubs) ...[
+          localAt[b.index]!,
+          ((b.end.latitude - b.at.latitude) * 1e5).round(),
+          ((b.end.longitude - b.at.longitude) * 1e5).round(),
+        ],
+      ],
+    );
+    final extra =
+        (indices.length - (stop - start + 1)) * kWatchPointBytes +
+        stubs.length * kWatchBranchBytes;
+    if (extra > maxExtraBytes) return null;
+    return WatchWindowDetail(
+      {
+        't': kWatchDetail,
+        'id': base.route.id,
+        'k': sequence,
+        'a': start,
+        'z': stop,
+        'drop': drop,
+        'pts': line.packedPts(),
+        'am': [for (final i in indices) _meters[i].round()],
+        if (stubs.isNotEmpty) 'br': line.packedBr(),
+      },
+      stop,
+      extra,
+    );
+  }
+
+  int _heightAt(List<double> distances, List<double> heights, double m) {
+    if (m <= distances.first) return heights.first.round();
+    if (m >= distances.last) return heights.last.round();
+    final nearest = _nearest(distances, m);
+    final lo = distances[nearest] <= m ? nearest : nearest - 1;
+    final span = distances[lo + 1] - distances[lo];
+    final t = span > 0 ? (m - distances[lo]) / span : 0;
+    return (heights[lo] + (heights[lo + 1] - heights[lo]) * t).round();
+  }
+
+  List<int> _deltas(List<int> indices) {
+    final result = <int>[];
+    var lat = 0, lon = 0;
+    for (final i in indices) {
+      final point = _points[i];
+      final a = (point.latitude * 1e5).round();
+      final b = (point.longitude * 1e5).round();
+      result.addAll([a - lat, b - lon]);
+      lat = a;
+      lon = b;
+    }
+    return result;
+  }
 }
 
 /// Douglas-Peucker mit Vorrang (#671): Die Punkte [fixed], Anfang und Ende
@@ -976,18 +1305,19 @@ Map<String, Object> watchNavValuesOf(
 
 /// Die Uhr konnte ein Stück der Route [id] nicht nehmen: `(id, code)`
 /// mit `code` aus [kWatchErrMemory] …, sonst null.
-/// Bei [kWatchErrVersion] trägt `v` die Fassung der Uhr-App.
-({String id, String code, int? v})? watchErrorOf(Object? message) {
+({String id, String code})? watchErrorOf(Object? message) {
   if (message is! Map || message['t'] != kWatchError) return null;
-  final id = message['id'], code = message['c'], v = message['v'];
+  final id = message['id'], code = message['c'];
   if (id is! String || code is! String) return null;
-  return (id: id, code: code, v: v is int ? v : null);
+  return (id: id, code: code);
 }
 
 /// Hilft eine Route mit weniger Punkten? Bei Speicher und Absturz ja; ein
-/// Stück in falscher Form oder Fassung wird auch kleiner nicht richtig.
+/// Stück in falscher Form wird auch kleiner nicht richtig.
 bool watchErrorWantsSmaller(String code) =>
-    code != kWatchErrBad && code != kWatchErrVersion;
+    code == kWatchErrMemory ||
+    code == kWatchErrCrash ||
+    code == kWatchErrStorage;
 
 /// Hat die Uhr [routeId] gespeichert? Ihre Antwort auf eine vollständige
 /// Route (Konzept 2).

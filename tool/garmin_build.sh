@@ -130,6 +130,10 @@ fi
 if [ "$demoRoute" = 0 ]; then rm -rf "$OUT/src/resources/route"; fi
 if [ ${#route_args[@]} -gt 0 ]; then
   python3 "$ROOT/tool/garmin_route.py" ${route_args[@]+"${route_args[@]}"} --out "$OUT/src/resources/route/route.json"
+elif [ "$store" = 0 ] && { [ "$mode" = demo ] || [ "$mode" = run ]; }; then
+  # Die Ressource im Repo prüft 1000 Punkte im Unit-Test. Der Vorführbau
+  # muss die Linie im vollen Laufzeitlimit neben der Ansicht wechseln können.
+  python3 "$ROOT/tool/garmin_route.py" --points 300 --out "$OUT/src/resources/route/route.json"
 fi
 
 prg="$OUT/trailbuddy.prg"

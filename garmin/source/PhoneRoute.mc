@@ -7,7 +7,7 @@ import Toybox.System;
 //! ist [currentId] (fehlt ohne Route vom Handy), `bad` eine Route, die die
 //! App zweimal abstürzen ließ ([CrashGuard]). Die Route kommt in Stücken
 //! (`lib/features/garmin/watch_route.dart`, `WatchRoute.parts`),
-//! Protokoll 3 (gepackt seit #449, 2026-11-05; Speicher im „hallo", `nv`, `nn` seit #659/#671/#672):
+//! Protokoll 4 (gepackt seit #449, 2026-11-05; Speicher im „hallo", `nv`, `nn` seit #659/#671/#672):
 //!
 //!   t    "r"
 //!   id   Kennung der Route
@@ -41,7 +41,7 @@ import Toybox.System;
 module PhoneRoute {
     //! Fassung des Protokolls (`kWatchProtocol` in Dart; ein Test der App
     //! liest diese Zeile).
-    const PROTOCOL = 3;
+    const PROTOCOL = 4;
     //! Mehr Stücke nimmt die Uhr nicht an (800 Punkte gepackt in Stücken
     //! zu 800 Zahlen: 2; Luft für kleinere Stücke).
     const MAX_PARTS = 30;
@@ -52,6 +52,7 @@ module PhoneRoute {
     //! So viele Zahlen je Stück höchstens: Je Wert nimmt der Speicher
     //! 8 KB, eine Zahl sind ~5 Byte (Handy: 800).
     const MAX_PART_INTS = 1400;
+    const MAX_LIVE_INTS = 400;
     //! So viel Arbeitsspeicher muss frei sein, bevor ein Stück in den
     //! Speicher geht: Grundbetrag plus je Zahl — das Ablegen braucht das
     //! Zwei- bis Dreifache des Werts (Forenberichte, im Simulator nicht
@@ -104,11 +105,12 @@ module PhoneRoute {
                 || n < 1 || n > MAX_PARTS || p < 0 || p >= n) {
             return fail("bad");
         }
-        // Eine andere Fassung sagt die Uhr als solche (`ver`), damit das
-        // Handy die veraltete Seite nennen kann (#449, 2026-11-05).
-        if (p == 0 && msg["v"] != PROTOCOL) { return fail("ver"); }
         var bad = Storage.getValue("bad");
         if (bad instanceof String && bad.equals(id)) { return fail("crash"); }
+        var progressive = msg["w"] == 1;
+        if (progressive && !lastShelf && id.equals(currentId())) { return id; }
+        if (progressive && (lastShelf || n != 1 || !validBasis(msg))) { return fail("bad"); }
+        if (!progressive && msg["am"] != null) { return fail("bad"); }
         var part = partOf(msg);
         // Je Wert nimmt der Speicher nur ~8 KB — die Grenze gilt für
         // Stücke vom Handy, nicht für die Testroute aus der Ressource.
@@ -116,6 +118,7 @@ module PhoneRoute {
                 + (part[2] as Array).size() > MAX_PART_INTS) {
             return fail("bad");
         }
+        if (progressive && msg["e0"] != null && (part[1] as Array).size() == 0) { return fail("bad"); }
         var head = null;
         if (p == 0) {
             head = headOf(msg);
@@ -137,7 +140,8 @@ module PhoneRoute {
                 return fail("store");
             }
         }
-        var ints = (part[0] as Array).size() + (part[1] as Array).size() + (part[2] as Array).size();
+        var ints = (part[0] as Array).size() + (part[1] as Array).size() + (part[2] as Array).size()
+            + (part[3] as Array).size();
         if (System.getSystemStats().freeMemory < FREE_BASE + FREE_PER_INT * ints) {
             clear(slot);
             return fail("mem");
@@ -317,6 +321,7 @@ module PhoneRoute {
         var pts = msg["pts"];
         var ele = msg["ele"];
         var br = msg["br"];
+        var am = msg["am"];
         if (!(pts instanceof Array) || pts.size() < 1) { return null; }
         if (ele == null) {
             ele = [] as Array<Number>;
@@ -329,7 +334,36 @@ module PhoneRoute {
             return null;
         }
         if (!numbers(pts) || !numbers(ele) || !numbers(br)) { return null; }
-        return [pts, ele, br];
+        return [pts, ele, br, am instanceof Array ? am : []];
+    }
+
+    //! Originalmeter dürfen sich durch Rundung auf ganze Meter wiederholen.
+    function validMeters(am as Array, n as Number) as Boolean {
+        if (am.size() != n) { return false; }
+        var last = 0;
+        for (var i = 0; i < n; i++) {
+            var m = am[i];
+            if (!(m instanceof Number) || m < last) { return false; }
+            last = m;
+        }
+        return true;
+    }
+
+    function validBasis(msg as Dictionary) as Boolean {
+        var am = msg["am"];
+        var pts = msg["pts"];
+        var len = msg["len"];
+        var br = msg["br"];
+        var ele = msg["ele"];
+        var sec = msg["sec"];
+        if (!(pts instanceof Array) || pts.size() < 2 || pts[0] != 0 || msg["np"] != pts.size()
+                || !(am instanceof Array) || !validMeters(am, pts.size())
+                || !(len instanceof Number) || am[am.size() - 1] > len) { return false; }
+        var ints = pts.size() + am.size();
+        if (br instanceof Array) { ints += br.size(); }
+        if (ele instanceof Array) { ints += ele.size(); }
+        if (sec instanceof Array) { ints += 3 * sec.size(); }
+        return ints <= MAX_LIVE_INTS;
     }
 
     function numbers(a as Array) as Boolean {
@@ -347,7 +381,7 @@ module PhoneRoute {
         var np = msg["np"];
         var o = msg["o"];
         var e0 = msg["e0"];
-        if (msg["v"] != PROTOCOL || !(np instanceof Number) || np < 2 || np > MAX_POINTS) { return null; }
+        if (!(np instanceof Number) || np < 2 || np > MAX_POINTS) { return null; }
         if (!(o instanceof Array) || o.size() != 2 || !(o[0] instanceof Number) || !(o[1] instanceof Number)) {
             return null;
         }
@@ -364,7 +398,8 @@ module PhoneRoute {
                 }
             }
         }
-        return [np, o[0], o[1], e0 != null, e0 == null ? 0 : e0, sec];
+        return [np, o[0], o[1], e0 != null, e0 == null ? 0 : e0, sec,
+            msg["w"] == 1 ? msg["len"] : null, msg["hm"], msg["hc"]];
     }
 
     //! Die gespeicherte Route, bereit zum Dekodieren (Stück für Stück aus
@@ -376,7 +411,7 @@ module PhoneRoute {
         var id = Storage.getValue(slot + "id");
         var n = Storage.getValue(slot + "n");
         var head = Storage.getValue(slot + "h");
-        if (!(id instanceof String) || !(n instanceof Number) || !(head instanceof Array) || head.size() != 6) {
+        if (!(id instanceof String) || !(n instanceof Number) || !(head instanceof Array) || head.size() != 9) {
             drop();
             return null;
         }

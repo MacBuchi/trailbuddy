@@ -3497,15 +3497,6 @@
       }
     }
   },
-  "watchShelfCut": "Nur die ersten {dist} passen auf die Uhr.",
-  "@watchShelfCut": {
-    "description": "Ablage (#671): angehängt an die Meldung, wenn die Route zu lang für den Speicher der Uhr ist und nur der Anfang hinüber geht. {dist} ist die Länge (formatMeters).",
-    "placeholders": {
-      "dist": {
-        "type": "String"
-      }
-    }
-  },
   "navWatchDrift": "Die Uhr ist {dist} neben ihrer Route",
   "@navWatchDrift": {
     "description": "Stand am Uhr-Symbol, wenn die Garmin-Uhr über die Sicht ihrer Ansicht hinaus von ihrer Linie abseits fährt und dem Handy ihren Stand meldet (#500). {dist} ist der Abstand zur Linie, englisch: The watch is {dist} off its route.",
@@ -3542,14 +3533,6 @@
   "mapWatchTooBig": "Die Uhr konnte die Route nicht laden, auch nicht vereinfacht. Die Navigation hier läuft weiter.",
   "@mapWatchTooBig": {
     "description": "Leiste auf der Karte: Die Garmin-Uhr konnte die Route nicht laden (zu wenig Speicher oder die Uhr-App stürzte ab), auch nicht mit halb so vielen Punkten; die Navigation auf dem Handy läuft trotzdem."
-  },
-  "mapWatchOutdatedWatch": "Die Uhr-App ist veraltet und nimmt die Route nicht. Spiele TrailBuddy neu auf die Uhr — die Navigation hier läuft weiter.",
-  "@mapWatchOutdatedWatch": {
-    "description": "Leiste auf der Karte: Die Garmin-Uhr-App spricht ein älteres Protokoll als die App auf dem Handy; es geht nichts hin, bis sie neu aufgespielt ist."
-  },
-  "mapWatchOutdatedPhone": "TrailBuddy auf dem Handy ist älter als die Uhr-App. Aktualisiere die App — die Navigation hier läuft weiter.",
-  "@mapWatchOutdatedPhone": {
-    "description": "Leiste auf der Karte: Die Garmin-Uhr-App spricht ein neueres Protokoll als die App auf dem Handy; es geht nichts hin, bis die App aktualisiert ist."
   },
   "navStartHint": "Die Karte zeigt die Route und dreht mit — ohne Abbiegehinweise, fahre nach Sicht.",
   "@navStartHint": {
@@ -11502,10 +11485,6 @@
         "type": "String"
       }
     }
-  },
-  "watchShelfFailedOutdated": "Die Uhr-App ist zu alt für die Ablage — bitte TrailBuddy auf der Uhr aktualisieren.",
-  "@watchShelfFailedOutdated": {
-    "description": "Zeile der Seite (#515): Uhr-App vor 1.9.0."
   },
   "watchShelfEmpty": "Noch keine Route auf der Uhr.",
   "@watchShelfEmpty": {

@@ -2,6 +2,14 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Die Uhr kann nach dem ersten Stück navigieren
+
+*Version 0.209.0 (Uhr-App 1.12.0), 2026-11-28*
+
+Beim Start kommt zuerst die grobe Route auf die Uhr. Während du fährst, ergänzt das Handy die Kurven und Abzweigungen vor dir. Reißt die Verbindung ab, kannst du mit der Linie weiterfahren, die schon auf der Uhr liegt.
+
+Bei sehr langen Routen zeigt das Handy, bis wohin die Uhr allein navigieren kann. Bleibt es verbunden, schickt es unterwegs den nächsten Abschnitt.
+
 ## Die Uhr: mehr Route, die Zahlen vom Handy, ein Startmenü
 
 *Version 0.208.0 (Uhr-App 1.11.0), 2026-11-28*

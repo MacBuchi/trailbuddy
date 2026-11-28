@@ -1,5 +1,6 @@
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 
 //! Die Route auf der Uhr (Konzept-Garmin 2). Kommt in Stücken
 //! ([RouteParts]) mit einem Kopf (`PhoneRoute.headOf`): vom Handy aus dem
@@ -59,6 +60,13 @@ class NavRoute {
     var secName as Array<String> = [] as Array<String>;
     var lengthM as Float = 0.0;
     var isLoop as Boolean = false;
+    var progressive as Boolean = false;
+    var lastRefinement as Number = -1;
+    hidden var _base as Array?;
+    hidden var _detail as Array<RefinedInterval> = [] as Array<RefinedInterval>;
+    hidden var _dropAnchor as Number = 0;
+    hidden var _totalClimb as Float? = null;
+    hidden var _startClimb as Float = 0.0;
 
     //! Ein Stück passte nicht: Die Route ist unbrauchbar (nie [isReady]).
     var failed as Boolean = false;
@@ -87,6 +95,14 @@ class NavRoute {
         id = routeId;
         relative = rel;
         var n = head[0] as Number;
+        if (head.size() == 9 && head[6] instanceof Number) {
+            progressive = true;
+            lengthM = (head[6] as Number).toFloat();
+            if (head[7] instanceof Number && (head[7] as Number) > 0) {
+                _totalClimb = (head[7] as Number).toFloat();
+            }
+            if (head[8] instanceof Number) { _startClimb = (head[8] as Number).toFloat(); }
+        }
         lat0 = (head[1] as Number).toDouble() / 100000.0d;
         lon0 = (head[2] as Number).toDouble() / 100000.0d;
         kLon = (K_LAT * Math.cos(Math.toRadians(lat0))).toFloat();
@@ -159,6 +175,7 @@ class NavRoute {
                 var p = part as Array;
                 var pts = p[0] as Array<Number>;
                 var ele = p[1] as Array<Number>;
+                var am = p[3] as Array<Number>;
                 var m = pts.size();
                 var j = _j;
                 var i = _i;
@@ -173,7 +190,9 @@ class NavRoute {
                     var y = _dLat * K_LAT / 100000.0;
                     xs[i] = x;
                     ys[i] = y;
-                    if (i == 0) {
+                    if (progressive) {
+                        cum[i] = am[j].toFloat();
+                    } else if (i == 0) {
                         cum[0] = 0.0;
                     } else {
                         var dx = x - xs[i - 1];
@@ -205,7 +224,7 @@ class NavRoute {
             if (_i < n) { return false; }
             if (_k != (_parts as RouteParts).size()) { return fail(); }
             _parts = null;
-            lengthM = cum[n - 1];
+            if (!progressive) { lengthM = cum[n - 1]; }
             var ex = xs[n - 1];
             var ey = ys[n - 1];
             isLoop = Math.sqrt(ex * ex + ey * ey) <= ARRIVE_M;
@@ -217,21 +236,7 @@ class NavRoute {
             var end = _i + budget;
             var i = _i;
             for (; i < n - 1 && i < end; i += BLOCK) {
-                var last = i + BLOCK < n - 1 ? i + BLOCK : n - 1;
-                var minX = xs[i];
-                var maxX = minX;
-                var minY = ys[i];
-                var maxY = minY;
-                for (var k = i + 1; k <= last; k++) {
-                    var x = xs[k];
-                    var y = ys[k];
-                    if (x < minX) { minX = x; } else if (x > maxX) { maxX = x; }
-                    if (y < minY) { minY = y; } else if (y > maxY) { maxY = y; }
-                }
-                bMinX.add(minX);
-                bMaxX.add(maxX);
-                bMinY.add(minY);
-                bMaxY.add(maxY);
+                addBlock(xs, ys, i, bMinX, bMaxX, bMinY, bMaxY);
             }
             _i = i;
             if (_i < n - 1) { return false; }
@@ -244,10 +249,13 @@ class NavRoute {
     //! der Kopf welche ankündigt? Die Zahlen selbst prüfte `PhoneRoute`
     //! beim Empfang (die Testroute schreibt das Werkzeug).
     hidden function partFits(p as Array?) as Boolean {
-        if (p == null || p.size() != 3) { return false; }
+        if (p == null || p.size() != 4) { return false; }
         var pts = p[0];
         var ele = p[1];
         if (!(pts instanceof Array) || pts.size() == 0 || !(ele instanceof Array) || !(p[2] instanceof Array)) {
+            return false;
+        }
+        if (progressive && (!(p[3] instanceof Array) || !PhoneRoute.validMeters(p[3] as Array, pts.size()))) {
             return false;
         }
         return !_hasEle || ele.size() >= (pts.size() + 1) / 2;
@@ -311,6 +319,243 @@ class NavRoute {
         (climb as Array<Float>)[i] = _gain + (_dir == 1 ? _extreme - _ref : 0.0);
     }
 
+    //! Ein Fenster ändert die Zeichnung und Projektion gemeinsam. Die
+    //! ursprünglichen Anker und ihre Meter bleiben über alle Updates fest.
+    function refine(d as Dictionary, freeMemory as Number) as String? {
+        if (!progressive || !isReady()) { return "bad"; }
+        var k = d["k"];
+        if (!(k instanceof Number) || k < 0) { return "bad"; }
+        if (k <= lastRefinement) { return null; }
+        // Das Handy wartet auf das ACK, bevor es das nächste Stück schickt.
+        if (k != lastRefinement + 1) { return "bad"; }
+        var b = _base;
+        if (b == null) {
+            b = [xs, ys, cum, climb, brAt, brX, brY, secFrom, secTo, bMinX, bMaxX, bMinY, bMaxY];
+        }
+        var bx = b[0] as Array<Float>;
+        var by = b[1] as Array<Float>;
+        var bm = b[2] as Array<Float>;
+        var a = d["a"];
+        var z = d["z"];
+        var cut = d["drop"];
+        if (cut == null) { cut = _dropAnchor; }
+        if (!(a instanceof Number) || !(z instanceof Number) || a < 0 || a > z || z >= bx.size()
+                || !(cut instanceof Number) || cut < _dropAnchor || cut >= bx.size()
+                || (a != z && cut > a)) { return "bad"; }
+        var p = d["pts"];
+        var m = d["am"];
+        var br = d["br"];
+        if (br == null) { br = [] as Array<Number>; }
+        if (!(p instanceof Array) || !(m instanceof Array) || !(br instanceof Array)
+                || p.size() + m.size() + br.size() > PhoneRoute.MAX_LIVE_INTS
+                || !PhoneRoute.numbers(p) || !PhoneRoute.validMeters(m, p.size())
+                || br.size() % 2 != 0 || !PhoneRoute.numbers(br)) { return "bad"; }
+        if (a == z) {
+            if (p.size() != 0 || br.size() != 0) { return "bad"; }
+        } else if (p.size() < 2 || p[0] != 0 || m[0] != bm[a] || m[m.size() - 1] != bm[z]) {
+            return "bad";
+        }
+        for (var j = 0; j < br.size(); j += 2) {
+            if (br[j] < 0 || br[j] >= p.size()) { return "bad"; }
+        }
+        var next = [] as Array<RefinedInterval>;
+        var n = bx.size();
+        var branchCount = (b[4] as Array).size() + br.size() / 2;
+        for (var j = 0; j < _detail.size(); j++) {
+            var old = _detail[j];
+            if (old.z <= cut || (a <= old.a && old.z <= z)) { continue; }
+            if (a < old.z && old.a < z && a != z) { return "bad"; }
+            next.add(old);
+            n += old.extra();
+            branchCount += old.br.size() / 2;
+        }
+        var needed = 5000 + 24 * (n + (a == z ? 0 : p.size() - (z - a + 1)))
+            + 20 * p.size() + 24 * branchCount;
+        if (a == z && next.size() == 0) {
+            // Ohne Feinstücke genügt ein Zeigertausch, auch bei knapper
+            // Reserve. Die Basis samt Hüllen ist bereits dekodiert.
+            xs = bx;
+            ys = by;
+            cum = bm;
+            climb = b[3] as Array<Float>?;
+            brAt = b[4] as Array<Number>;
+            brX = b[5] as Array<Float>;
+            brY = b[6] as Array<Float>;
+            secFrom = b[7] as Array<Number>;
+            secTo = b[8] as Array<Number>;
+            bMinX = b[9] as Array<Float>;
+            bMaxX = b[10] as Array<Float>;
+            bMinY = b[11] as Array<Float>;
+            bMaxY = b[12] as Array<Float>;
+            _base = null;
+            _detail = next;
+            _dropAnchor = cut;
+            lastRefinement = k;
+            return null;
+        }
+        if (freeMemory < needed) { return "mem"; }
+        if (a != z) {
+            var piece = new RefinedInterval(a, z, p as Array<Number>, m as Array<Number>, br as Array<Number>,
+                bx[a], by[a], kLon);
+            // Vergleiche gepackte Gitterpunkte, nicht Float-Meter.
+            if (Math.round((piece.x[p.size() - 1] - bx[z]) * 100000.0 / kLon) != 0
+                    || Math.round((piece.y[p.size() - 1] - by[z]) * 100000.0 / K_LAT) != 0) {
+                return "bad";
+            }
+            piece.x[p.size() - 1] = bx[z];
+            piece.y[p.size() - 1] = by[z];
+            var i = 0;
+            while (i < next.size() && next[i].a < a) { i++; }
+            next.add(piece);
+            for (var j = next.size() - 1; j > i; j--) { next[j] = next[j - 1]; }
+            next[i] = piece;
+            n += piece.extra();
+        }
+        installDetail(b, next, n);
+        _base = b;
+        _detail = next;
+        _dropAnchor = cut;
+        lastRefinement = k;
+        return null;
+    }
+
+    //! Erzeugt genau eine nutzbare Linie. Das Ende eines Stücks wird erst
+    //! beim nächsten Abschnitt geschrieben; benachbarte Stücke teilen so
+    //! denselben Anker, und ein Stummel des groben Stücks bleibt nie doppelt.
+    hidden function installDetail(b as Array, detail as Array<RefinedInterval>, n as Number) as Void {
+        var baseX = b[0] as Array<Float>;
+        var baseY = b[1] as Array<Float>;
+        var baseM = b[2] as Array<Float>;
+        var baseC = b[3] as Array<Float>?;
+        var nx = new Array<Float>[n];
+        var ny = new Array<Float>[n];
+        var nm = new Array<Float>[n];
+        var nc = baseC == null ? null : new Array<Float>[n];
+        var map = new Array<Number>[baseX.size()];
+        var covered = new Array<Boolean>[baseX.size()];
+        var nbAt = [] as Array<Number>;
+        var nbX = [] as Array<Float>;
+        var nbY = [] as Array<Float>;
+        var i = 0;
+        var start = 0;
+        for (var j = 0; j < detail.size(); j++) {
+            var part = detail[j];
+            while (start < part.a) {
+                nx[i] = baseX[start];
+                ny[i] = baseY[start];
+                nm[i] = baseM[start];
+                if (nc != null && baseC != null) { nc[i] = baseC[start]; }
+                map[start] = i;
+                start++;
+                i++;
+            }
+            var pAt = i;
+            var baseAt = part.a;
+            for (var t = 0; t < part.m.size() - 1; t++) {
+                var m = part.m[t].toFloat();
+                nx[i] = part.x[t];
+                ny[i] = part.y[t];
+                nm[i] = m;
+                while (baseAt < part.z && baseM[baseAt] <= m) {
+                    covered[baseAt] = true;
+                    map[baseAt] = i;
+                    baseAt++;
+                }
+                if (baseC != null && nc != null) {
+                    var left = baseAt > part.a ? baseAt - 1 : part.a;
+                    var span = baseM[baseAt] - baseM[left];
+                    nc[i] = span <= 0 ? baseC[left]
+                        : baseC[left] + (baseC[baseAt] - baseC[left]) * (m - baseM[left]) / span;
+                }
+                i++;
+            }
+            // Ein Zwischenanker kann in feineren Geometrien fehlen.
+            while (baseAt < part.z) {
+                covered[baseAt] = true;
+                map[baseAt] = i;
+                baseAt++;
+            }
+            covered[part.z] = true;
+            for (var t = 0; t < part.br.size(); t += 2) {
+                var k = part.br[t];
+                var v = part.br[t + 1];
+                nbAt.add(pAt + k);
+                nbX.add(part.x[k] + PhoneRoute.unpackLo(v) * kLon / 100000.0);
+                nbY.add(part.y[k] + PhoneRoute.unpackHi(v) * K_LAT / 100000.0);
+            }
+            start = part.z;
+        }
+        while (start < baseX.size()) {
+            nx[i] = baseX[start];
+            ny[i] = baseY[start];
+            nm[i] = baseM[start];
+            if (nc != null && baseC != null) { nc[i] = baseC[start]; }
+            map[start] = i;
+            start++;
+            i++;
+        }
+        var oldBr = b[4] as Array<Number>;
+        for (var j = 0; j < oldBr.size(); j++) {
+            var at = oldBr[j];
+            if (covered[at] == true) { continue; }
+            nbAt.add(map[at]);
+            nbX.add((b[5] as Array<Float>)[j]);
+            nbY.add((b[6] as Array<Float>)[j]);
+        }
+        var minX = [] as Array<Float>;
+        var maxX = [] as Array<Float>;
+        var minY = [] as Array<Float>;
+        var maxY = [] as Array<Float>;
+        for (var j = 0; j < n - 1; j += BLOCK) {
+            addBlock(nx, ny, j, minX, maxX, minY, maxY);
+        }
+        var from = b[7] as Array<Number>;
+        var to = b[8] as Array<Number>;
+        var nf = [] as Array<Number>;
+        var nt = [] as Array<Number>;
+        for (var j = 0; j < from.size(); j++) {
+            nf.add(map[from[j]]);
+            nt.add(map[to[j]]);
+        }
+        xs = nx;
+        ys = ny;
+        cum = nm;
+        climb = nc;
+        bMinX = minX;
+        bMaxX = maxX;
+        bMinY = minY;
+        bMaxY = maxY;
+        brAt = nbAt;
+        brX = nbX;
+        brY = nbY;
+        secFrom = nf;
+        secTo = nt;
+    }
+
+    hidden function addBlock(x as Array<Float>, y as Array<Float>, i as Number,
+            minXs as Array<Float>, maxXs as Array<Float>, minYs as Array<Float>, maxYs as Array<Float>) as Void {
+        var n = x.size() - 1;
+        var last = i + BLOCK < n ? i + BLOCK : n;
+        var minX = x[i];
+        var maxX = minX;
+        var minY = y[i];
+        var maxY = minY;
+        for (var k = i + 1; k <= last; k++) {
+            var px = x[k];
+            var py = y[k];
+            if (px < minX) { minX = px; } else if (px > maxX) { maxX = px; }
+            if (py < minY) { minY = py; } else if (py > maxY) { maxY = py; }
+        }
+        minXs.add(minX);
+        maxXs.add(maxX);
+        minYs.add(minY);
+        maxYs.add(maxY);
+    }
+
+    function coverageEnd() as Float {
+        return cum[cum.size() - 1];
+    }
+
     function blockCount() as Number {
         return bMinX.size();
     }
@@ -363,8 +608,8 @@ class NavRoute {
     //! Der Punkt [m] Meter ab Start, auf die Linie geklemmt.
     function pointAt(m as Float) as [Float, Float] {
         var n = xs.size();
-        if (m <= 0) { return [xs[0], ys[0]]; }
-        if (m >= lengthM) { return [xs[n - 1], ys[n - 1]]; }
+        if (m <= cum[0]) { return [xs[0], ys[0]]; }
+        if (m >= coverageEnd()) { return [xs[n - 1], ys[n - 1]]; }
         var i = segmentAt(m);
         var seg = cum[i + 1] - cum[i];
         var t = seg <= 0 ? 0.0 : (m - cum[i]) / seg;
@@ -388,8 +633,8 @@ class NavRoute {
     function climbLeft(m as Float) as Float? {
         var c = climb;
         if (c == null) { return null; }
-        var i = segmentAt(m);
-        var left = c[c.size() - 1] - c[i];
+        var total = _totalClimb;
+        var left = (total == null ? c[c.size() - 1] : total - _startClimb) - climbProgress(c, m);
         return left < 0 ? 0.0 : left;
     }
 
@@ -397,8 +642,17 @@ class NavRoute {
     function climbBetween(fromM as Float, toM as Float) as Float? {
         var c = climb;
         if (c == null) { return null; }
-        var d = c[segmentAt(toM)] - c[segmentAt(fromM)];
+        var d = climbProgress(c, toM) - climbProgress(c, fromM);
         return d < 0 ? 0.0 : d;
+    }
+
+    hidden function climbProgress(c as Array<Float>, m as Float) as Float {
+        var i = segmentAt(m);
+        if (!progressive) { return c[i]; }
+        if (m <= cum[0]) { return c[0]; }
+        if (m >= coverageEnd()) { return c[c.size() - 1]; }
+        var span = cum[i + 1] - cum[i];
+        return span <= 0 ? c[i] : c[i] + (c[i + 1] - c[i]) * (m - cum[i]) / span;
     }
 
     //! Der nächste Trail, dessen Kopf voraus liegt; -1 ohne.
@@ -418,5 +672,38 @@ class NavRoute {
             if (i >= secFrom[k] && i < secTo[k]) { return k; }
         }
         return -1;
+    }
+}
+
+
+//! Feindaten zwischen zwei festen Ankern der Basis, in deren Kartenrahmen.
+class RefinedInterval {
+    var a as Number;
+    var z as Number;
+    var x as Array<Float>;
+    var y as Array<Float>;
+    var m as Array<Number>;
+    var br as Array<Number>;
+
+    function initialize(start as Number, end as Number, pts as Array<Number>, meters as Array<Number>,
+            branches as Array<Number>, ox as Float, oy as Float, kLon as Float) {
+        a = start;
+        z = end;
+        m = meters;
+        br = branches;
+        x = new Array<Float>[pts.size()];
+        y = new Array<Float>[pts.size()];
+        var dx = 0;
+        var dy = 0;
+        for (var i = 0; i < pts.size(); i++) {
+            dx += PhoneRoute.unpackLo(pts[i]);
+            dy += PhoneRoute.unpackHi(pts[i]);
+            x[i] = ox + dx * kLon / 100000.0;
+            y[i] = oy + dy * NavRoute.K_LAT / 100000.0;
+        }
+    }
+
+    function extra() as Number {
+        return m.size() - (z - a + 1);
     }
 }

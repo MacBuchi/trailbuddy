@@ -10,7 +10,7 @@ import 'package:trailbuddy/features/garmin/watch_branches.dart'
     show WatchBranch;
 import 'package:trailbuddy/features/garmin/watch_providers.dart';
 import 'package:trailbuddy/features/garmin/watch_route.dart'
-    show kWatchPointBytes, kWatchReserveBytes;
+    show kWatchPointBytes, kWatchReserveBytes, kWatchProtocol;
 import 'package:trailbuddy/features/garmin/watch_ride_inbox.dart'
     show kWatchRecordCheck;
 import 'package:trailbuddy/features/rides/ride_providers.dart'
@@ -110,7 +110,8 @@ void main() {
     b.channel.appOpen = true;
     b.bridge.fromWatch({
       't': 'hi',
-      'v': 3,
+      'v': kWatchProtocol,
+      'lp': 0,
       'm': 40000,
       'tm': 126784,
       'ver': '1.3.0',
@@ -124,52 +125,24 @@ void main() {
     await b.close();
   });
 
-  testWidgets(
-    '8.8 die Antwort auf hallo kommt nach den 8 s, die Runde kommt trotzdem an',
-    (tester) async {
-      // Das Handy rechnet noch (die Abzweigungen brauchen 12 s), als die Uhr-App
-      // startet und „hallo" sagt — die Uhr wartet darauf 8 s (ANSWER_MS).
-      final b = _Bench(
-        tester,
-        branches: (line) async {
-          await Future<void>.delayed(const Duration(seconds: 12));
-          return const <WatchBranch>[];
-        },
-      );
-      await b.phone.open();
-      b.phone.navigate();
-      await b.run(const Duration(milliseconds: 500));
-      final hiSent = b.now;
-      b.bridge.fromWatch({
-        't': 'hi',
-        'v': 3,
-        'm': 40000,
-        'tm': 126784,
-        'ver': '1.3.0',
-      });
-      // Innerhalb der 8 s hört die Uhr „es kommt eine" (`n`) — hin und zurück
-      // je 3,5 s.
-      await b.run(const Duration(seconds: 8));
-      final first = b.bridge.delivered.firstOrNull;
-      expect(
-        first?.msg['t'],
-        'n',
-        reason: 'in den 8 s der Uhr kam keine Antwort',
-      );
-      expect(
-        first!.at.difference(hiSent),
-        lessThan(const Duration(seconds: 8)),
-      );
-      // Die Runde kommt trotzdem an.
-      expect(
-        await b.until(() => b.sync.phase == WatchSyncPhase.stored),
-        isTrue,
-        reason: 'die Runde kam nie an',
-      );
-      expect(b.partsDelivered(b.sync.routeId!), isNotEmpty);
-      await b.close();
-    },
-  );
+  testWidgets('8.8 die erste Basis kommt auch nach der Startfrist an', (
+    tester,
+  ) async {
+    final b = _Bench(tester);
+    await b.phone.open();
+    b.phone.navigate();
+    await b.run(const Duration(seconds: 8));
+    expect(b.bridge.delivered, isEmpty);
+    // Die Runde kommt trotzdem an.
+    expect(
+      await b.until(() => b.sync.phase == WatchSyncPhase.stored),
+      isTrue,
+      reason: 'die Runde kam nie an',
+    );
+    expect(b.partsDelivered(b.sync.routeId!), [0]);
+    expect(b.bridge.delivered.first.msg['t'], 'r');
+    await b.close();
+  });
 
   testWidgets(
     '8.7 rs kommt an, kein Fix in 45 s, die Aufzeichnung wird zurückgenommen',
@@ -195,11 +168,11 @@ void main() {
     },
   );
 
-  testWidgets('ein Abbruch mitten in den Stücken schickt nur den Rest', (
+  testWidgets('eine abgebrochene Basis wird einzeln wiederholt', (
     tester,
   ) async {
     final b = _Bench(tester, branches: longPhoneBranches);
-    b.channel.failRouteAfter = 1;
+    b.channel.failRouteAfter = 0;
     await b.phone.open();
     // Die Uhr meldet Platz für mehr als die Vorgabe (#671): Linie und
     // Stummel brauchen dann zwei Stücke.
@@ -212,27 +185,16 @@ void main() {
       reason: 'nach dem Abbruch nie gespeichert',
     );
     final id = b.sync.routeId!;
-    final n = b.bridge.routeParts.firstWhere((m) => m['id'] == id)['n'] as int;
-    expect(
-      n,
-      greaterThan(1),
-      reason:
-          'die Route braucht zwei Stücke, sonst bricht nichts mittendrin ab',
-    );
-    // Jedes Stück genau einmal: Das erste ging vor dem Abbruch durch.
-    expect(b.partsDelivered(id), [for (var p = 0; p < n; p++) p]);
+    expect(b.bridge.routeParts.where((m) => m['id'] == id), hasLength(2));
+    expect(b.partsDelivered(id), [0]);
     await b.close();
   });
 
   testWidgets('ein verlorenes Stück holt das Nachfragen nach', (tester) async {
     final b = _Bench(tester, branches: longPhoneBranches);
-    // Nachricht 0 ist die Ankündigung `n`, 1 und 2 die beiden Stücke.
-    b.channel.lose.add(2);
+    // Die Basis ist die erste Nachricht.
+    b.channel.lose.add(0);
     await b.phone.open();
-    // Die Uhr meldet Platz für mehr als die Vorgabe (#671): Linie und
-    // Stummel brauchen dann zwei Stücke.
-    b.bridge.hello(null, free: kWatchReserveBytes + 2000 * kWatchPointBytes);
-    await tester.pump();
     b.phone.navigate(route: longPhoneRoute());
     expect(
       await b.until(() => b.sync.phase == WatchSyncPhase.unconfirmed),
@@ -246,7 +208,8 @@ void main() {
     );
     b.bridge.fromWatch({
       't': 'hi',
-      'v': 3,
+      'v': kWatchProtocol,
+      'lp': 0,
       'm': 40000,
       'tm': 126784,
       'ver': '1.3.0',
@@ -257,7 +220,7 @@ void main() {
       reason: 'das hallo holte sie nicht',
     );
     final id = b.sync.routeId!;
-    expect(b.partsDelivered(id).toSet(), containsAll([0, 1]));
+    expect(b.partsDelivered(id), [0]);
     await b.close();
   });
 

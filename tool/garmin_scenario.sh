@@ -12,7 +12,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOG="$ROOT/build/garmin/scenario.log"
-POINTS="${POINTS:-300}"
+points_args=()
+if [ -n "${POINTS:-}" ]; then points_args=(--points "$POINTS"); fi
 DEADLINE="${DEADLINE:-180}"
 
 need=(
@@ -55,7 +56,7 @@ for i in 1 2 3 4 5 6 7 8; do
 done
 
 run() {
-  tool/garmin_build.sh --demo --points "$POINTS" > "$LOG" 2>&1 &
+  tool/garmin_build.sh --demo ${points_args[@]+"${points_args[@]}"} > "$LOG" 2>&1 &
   pid=$!
   end=$((SECONDS + DEADLINE))
   while [ $SECONDS -lt $end ]; do
@@ -82,7 +83,7 @@ if ! done_; then
   echo "Szenario lief, aber die erwarteten Zeilen fehlen noch" >&2
 fi
 
-echo "--- Szenario Ansicht (Simulator ${GARMIN_DEVICE:-fenix5}, ${POINTS} Punkte) ---"
+echo "--- Szenario Ansicht (Simulator ${GARMIN_DEVICE:-fenix5}, ${POINTS:-Standardroute}) ---"
 grep -E "demo 501|demo rx|Frage nach neuer Linie|Linie (test|demo)-" "$LOG" | tail -16
 n=0
 for w in "${need[@]}"; do

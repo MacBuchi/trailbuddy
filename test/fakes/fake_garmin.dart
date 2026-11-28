@@ -35,7 +35,8 @@ class WatchChannel {
   /// Nachrichten mit `FAILURE_DURING_TRANSFER` ab.
   int? failRouteAfter;
 
-  Duration delayOf(Map<String, Object> m) => m['t'] == 'r' ? part : small;
+  Duration delayOf(Map<String, Object> m) =>
+      m['t'] == 'r' || m['t'] == 'f' ? part : small;
 }
 
 /// Die Garmin-Uhr im Test (Konzept-Garmin 3): ab Werk keine — wie ein
@@ -183,6 +184,22 @@ class FakeGarminBridge implements GarminBridge {
     final got = _arrived.putIfAbsent(id, () => <int>{})..add(m['p'] as int);
     if (got.length == n) fromWatch({'t': 'ok', 'id': id});
   }
+
+  List<Map<String, Object>> get detailParts => [
+    for (final batch in sent)
+      for (final m in batch)
+        if (m['t'] == 'f') m,
+  ];
+
+  void windowProgress(
+    String id, {
+    int along = 0,
+    int free = 36000,
+    int accepted = -1,
+  }) => answer({'t': 'fp', 'id': id, 'p': along, 'm': free, 'k': accepted});
+
+  void acknowledgeDetail(Map<String, Object> part, {int free = 36000}) =>
+      answer({'t': 'fa', 'id': part['id'], 'k': part['k'], 'm': free});
 
   /// Eine Nachricht der Uhr-App, die über den Kanal [after] (ab Werk die
   /// Laufzeit einer kleinen Nachricht) braucht; ohne Kanal sofort.

@@ -337,7 +337,43 @@ function coreHelloCarriesMemory(logger as Logger) as Boolean {
     Test.assert(hi["m"] instanceof Number && (hi["m"] as Number) > 0);
     Test.assert(hi["tm"] instanceof Number && (hi["tm"] as Number) >= (hi["m"] as Number));
     Test.assertEqual(hi["lp"], c.route.size());
-    Test.assertEqual(hi["v"], 3);
+    Test.assertEqual(hi["v"], PhoneRoute.PROTOCOL);
+    TestCore.done();
+    return true;
+}
+
+//! 673.7: Das Detailstück verändert die Linie unter dem Fahrer. Tracker,
+//! Fahrt und der Stand in Originalmetern gehören weiter zur selben Fahrt.
+(:test)
+function refinementKeepsRiderProgress(logger as Logger) as Boolean {
+    var h = new FakeHost();
+    h.link = true;
+    var c = TestCore.fresh(h);
+    c.handle({"t" => "r", "id" => "w", "v" => PhoneRoute.PROTOCOL, "w" => 1, "p" => 0, "n" => 1,
+        "np" => 3, "o" => [0, 100], "pts" => [0, PhoneRoute.pack(600, 0), PhoneRoute.pack(600, 0)],
+        "am" => [0, 750, 1500], "len" => 1500, "e0" => 400, "ele" => [20, PhoneRoute.pack(40, 0)],
+        "sec" => [[1, 2, 1, "Trail"]]});
+    TestCore.run(c, h, 1000);
+    Test.assertEqual((h.last("ok") as Dictionary)["id"], "w");
+    TestCore.fix(c, h, 9);
+    var tracker = c.tracker;
+    var stats = c.stats;
+    var progress = tracker.alongM();
+    Test.assert(progress > 500.0);
+    var remainingClimb = c.route.climbLeft(progress);
+    var d = {"t" => "f", "id" => "w", "k" => 0, "a" => 0, "z" => 1,
+        "pts" => [0, PhoneRoute.pack(300, 8), PhoneRoute.pack(300, -8)],
+        "am" => [0, 375, 750]} as Dictionary;
+    c.handle(d);
+    Test.assertEqual((h.last("fa") as Dictionary)["k"], 0);
+    Test.assert(c.tracker == tracker && c.stats == stats);
+    Test.assertEqual(tracker.alongM(), progress);
+    var after = c.route.climbLeft(progress) as Float;
+    var before = remainingClimb as Float;
+    Test.assert(after > before - 0.1 && after < before + 0.1);
+    Test.assertEqual(c.route.secFrom[0], 2);
+    Test.assertEqual(c.route.cum[2], 750.0);
+    Test.assertEqual(c.route.lengthM, 1500.0);
     TestCore.done();
     return true;
 }
@@ -864,11 +900,15 @@ function step(s as Dictionary) as Void {
     if ("uhr".equals(s["von"])) {
         var before = h.sent.size();
         if (s["tu"] != null) { act(s); }
-        if (msg != null) { expectSent(msg, s["gleich"] as Array?); }
+        if (msg != null) { expectSent(msg, s["gleich"] as Array?, s["spaete_quittung"] == true); }
         run(wait);
         if (s["still"] == true) { Test.assertMessage(h.sent.size() == before, _where + ": die Uhr sollte still sein"); }
     } else {
         if (msg != null && s["verloren"] != true && s["still"] != true) { deliver(msg); }
+        // Eine Basis quittiert die Uhr erst nach dem Entpacken.
+        if (msg != null && msg["t"].equals("r") && msg["w"] == 1 && s["verloren"] != true) {
+            wait += 500;
+        }
         run(wait);
     }
     var dann = s["dann"] as Array?;
@@ -934,6 +974,8 @@ function act(s as Dictionary) as Void {
         c.startChoice(:last);
     } else if ("menuShelf0".equals(tu)) {
         c.startChoice(0);
+    } else if ("disconnect".equals(tu)) {
+        h.link = false;
     } else if ("fixes".equals(tu)) {
         TestCore.fixes(c, h, s["fa"] as Number, s["fb"] as Number);
     } else {
@@ -994,7 +1036,7 @@ function bind(want as Dictionary, got as Dictionary) as Void {
 }
 
 //! Die Uhr muss [want] gesendet haben — gesucht ab dem letzten Treffer.
-function expectSent(want as Dictionary, gleich as Array?) as Void {
+function expectSent(want as Dictionary, gleich as Array?, keepEarlier as Boolean) as Void {
     var h = _h as FakeHost;
     var t = want["t"] as String;
     for (var i = _cursor; i < h.sent.size(); i++) {
@@ -1011,7 +1053,7 @@ function expectSent(want as Dictionary, gleich as Array?) as Void {
             }
         }
         bind(want, got);
-        _cursor = i + 1;
+        if (!keepEarlier) { _cursor = i + 1; }
         return;
     }
     var c = _c as WatchCore;
@@ -1031,15 +1073,26 @@ function deliver(want as Dictionary) as Void {
     bind(want, m);
     var t = m["t"] as String;
     if ("n".equals(t) && m["id"] != null) { _np[m["id"]] = m["np"]; }
-    if (!"r".equals(t)) {
+    if (!"r".equals(t) || m.hasKey("p")) {
         c.handle(m);
         return;
     }
     var id = m["id"] as String;
-    var np = _np[id] instanceof Number && (_np[id] as Number) > 0 ? _np[id] as Number : 2;
-    var parts = TestRoutes.parts(TestRoutes.v2(id, false, [0, 0, 0, 300, 0, 300, 0, 300], null, null, null), (4 + np - 1) / np);
+    var np = m["w"] == 1 ? 1
+        : (_np[id] instanceof Number && (_np[id] as Number) > 0 ? _np[id] as Number : 2);
+    var route = TestRoutes.v2(id, false, [0, 0, 0, 300, 0, 300, 0, 300], null, null, null);
+    if (m["w"] == 1) {
+        route["w"] = 1;
+        route["am"] = [0, 334, 668, 1002];
+        route["len"] = 1002;
+    }
+    var parts = TestRoutes.parts(route, (4 + np - 1) / np);
     for (var p = 0; p < parts.size(); p++) {
         var part = parts[p];
+        if (route["w"] == 1) {
+            part["am"] = route["am"];
+            part["len"] = route["len"];
+        }
         for (var i = 0; i < keys.size(); i++) {
             var k = keys[i];
             if (!"t".equals(k) && !"id".equals(k)) { part[k] = m[k]; }
@@ -1058,6 +1111,19 @@ function check(st as String) as Void {
         var id = value(st.substring(6, st.length()));
         ok = same(c.route.id, id);
         st += " (ist " + c.route.id + ")";
+    } else if (st.find("punkte:") == 0) {
+        ok = c.route.isReady() && c.route.xs.size() == st.substring(7, st.length()).toNumber();
+    } else if (st.find("stummel:") == 0) {
+        ok = c.route.brAt.size() == st.substring(8, st.length()).toNumber();
+    } else if (st.find("stummel-ab:") == 0) {
+        var at = st.substring(11, st.length()).toNumber();
+        ok = c.route.brAt.size() > 0 && c.route.brAt[0] >= at;
+    } else if (st.find("ziel:") == 0) {
+        ok = c.route.isReady() && c.route.lengthM.toNumber() == st.substring(5, st.length()).toNumber();
+    } else if (st.find("reichweite:") == 0) {
+        ok = c.route.isReady() && c.route.coverageEnd().toNumber() == st.substring(11, st.length()).toNumber();
+    } else if (st.find("weiter:") == 0) {
+        ok = c.tracker.alongM() > st.substring(7, st.length()).toNumber();
     } else if (st.find("ablage:") == 0) {
         ok = PhoneRoute.shelf().size() == st.substring(7, st.length()).toNumber();
         st += " (ist " + PhoneRoute.shelf().size() + ")";

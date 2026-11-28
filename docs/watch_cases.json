@@ -16,6 +16,9 @@
   "gespraeche_form": {
     "_": "Ein Gespräch: `handy` und `uhr` nennen den Aufbau je Seite, `nur` (handy|uhr) spielt es auf einer Seite, wenn die andere die Nachricht nie so senden kann. Je Schritt: `von` (handy|uhr) sendet `msg`; `tu` ist die Handlung auf dieser Seite, die es auslöst (ohne: die Antwort auf den Schritt davor). Die sendende Seite sucht die Nachricht unter dem, was sie seit dem letzten Treffer schickte; die andere bekommt sie. Danach läuft die Zeit `nach_ms` weiter, dann gelten die Stände in `dann`.",
     "msg": "Jeder Schlüssel muss in der gesendeten Nachricht stehen (ein umbenannter Schlüssel ist rot); der Wert zählt nur für `t`, für `$name` (die sendende Seite legt ihn fest, die andere setzt ihn ein — ungebunden der Name selbst) und für die Schlüssel in `gleich`. Sonst ist der Wert ein Beispiel, das die empfangende Seite bekommt. `r` steht für die ganze Route in Stücken, `w` mit `c: \"*\"` für eine erfundene Fahrt.",
+    "raeumt": "Das Handy gibt den Bereich bis zum hinteren Detailende frei und fügt das Detail voraus hinzu.",
+    "wiederholt": "Das Handy schickt genau dasselbe Routen- oder Detailstück wieder.",
+    "am_ende": "Für die Handy-Seite enthält der Fix die Endmeter des zuletzt gesendeten groben Stücks. Die Uhr-Seite prüft ihren Schritt auf der Beispiellinie.",
     "verloren": "Die Nachricht geht unterwegs verloren: gesendet ja, angekommen nicht.",
     "still": "Die Seite `von` sendet in `nach_ms` nichts.",
     "handy_aufbau": "nav (Navigation mit Uhr, Route nach Norden um 47,5/11,5), frei (keine Navigation, ein Trail bei 48/9), sprung (ein Sprung liegt vor, die Bestwerte gehen hin); die Fahrten der Uhr hört das Handy immer",
@@ -488,8 +491,8 @@
     },
     {
       "id": "509.3",
-      "erwartung": "Rechnet das Handy noch, wenn das hallo ankommt, hört die Uhr innerhalb ihrer 8 s „es kommt eine“; die Runde kommt trotzdem an (Feldbefund 8.8).",
-      "handy": "8.8 die Antwort auf hallo kommt nach den 8 s, die Runde kommt trotzdem an"
+      "erwartung": "Die erste Basis kommt auch dann an, wenn die 8 s des Startmenüs schon abgelaufen sind (Feldbefund 8.8).",
+      "handy": "8.8 die erste Basis kommt auch nach der Startfrist an"
     },
     {
       "id": "509.4",
@@ -498,8 +501,8 @@
     },
     {
       "id": "509.5",
-      "erwartung": "Bricht die Übertragung mittendrin ab, gehen nur die übrigen Stücke noch einmal; ein verlorenes Stück holt das Nachfragen nach.",
-      "handy": "ein Abbruch mitten in den Stücken schickt nur den Rest"
+      "erwartung": "Bricht der Versand der Basis ab, wird sie einzeln wiederholt. Eine verlorene Basis holt das Nachfragen nach.",
+      "handy": "eine abgebrochene Basis wird einzeln wiederholt"
     },
     {
       "id": "509.6",
@@ -712,7 +715,7 @@
     {
       "id": "671.3",
       "erwartung": "Braucht eine Route mehr als 25 m Abweichung, geht nur der Anfang, der passt, und die Leiste sagt, wie viele km.",
-      "handy": "671.3 die Leiste nennt die km, die auf die Uhr passen"
+      "handy": "673.6 die Leiste warnt bei einer teilweise geladenen Route"
     },
     {
       "id": "671.4",
@@ -743,23 +746,66 @@
       "id": "672.3",
       "erwartung": "Kommt die Route des Handys, während das Startmenü steht, geht das Menü weg und die Route lädt.",
       "uhr": "coreStartMenuChoices"
+    },
+    {
+      "id": "673.1",
+      "erwartung": "Die ganze grobe Linie kommt in einem Stück ohne Stummel an; die Uhr navigiert ab dessen Quittung und zeigt das Ziel.",
+      "uhr": "talk_fenster_grobe_route",
+      "kette": ["grobe Route in einem Stück navigierbar"]
+    },
+    {
+      "id": "673.2",
+      "erwartung": "Vor dem Fahrer ersetzen feine Punkte eine Strecke zwischen zwei Ankern derselben Linie; nur dort erscheinen Stummel.",
+      "uhr": "talk_fenster_verfeinern"
+    },
+    {
+      "id": "673.3",
+      "erwartung": "Bei vollem Budget wird die gefahrene Strecke zuerst wieder grob und verliert ihre Stummel; der Tausch überschreitet das Budget nicht.",
+      "uhr": "talk_fenster_hinten_raeumen",
+      "kette": ["Fenstertausch bleibt im Budget"]
+    },
+    {
+      "id": "673.4",
+      "erwartung": "Bis zur Quittung wartet das nächste Stück. Fehlt die Quittung, wird nur das offene Stück wiederholt und auf der Uhr höchstens einmal angewandt.",
+      "uhr": "talk_fenster_stueck_wiederholen",
+      "handy": "Gesprächsprobe wiederholt nur das offene Detailstück"
+    },
+    {
+      "id": "673.5",
+      "erwartung": "Fällt die Verbindung aus, navigiert die Uhr mit der vorhandenen Linie über den feinen Abschnitt hinaus weiter.",
+      "uhr": "talk_fenster_ohne_handy"
+    },
+    {
+      "id": "673.6",
+      "erwartung": "Passt selbst die grobe Linie nur teilweise, warnt das Handy mit der Reichweite ohne Verbindung und liefert das nächste grobe Teilstück nach.",
+      "uhr": "talk_fenster_naechste_grobe_strecke",
+      "handy": "673.6 die Leiste warnt bei einer teilweise geladenen Route"
+    },
+    {
+      "id": "673.7",
+      "erwartung": "Eine Verfeinerung unter dem Fahrer verschiebt den Navigationsstand nicht.",
+      "uhr": "refinementKeepsRiderProgress"
+    },
+    {
+      "id": "673.8",
+      "erwartung": "Eine abgelegte Route reicht bis zum Ziel, auch wenn die Vereinfachung die Genauigkeit der Live-Basis unterschreitet.",
+      "handy": "673.8 die Ablage reicht bis zum Ziel"
     }
   ],
   "gespraeche": [
     {
       "id": "hallo-neue-route",
-      "titel": "Die Uhr-App startet, das Handy navigiert: Route in Stücken, ok, Bestwerte; nach dem Neustart „deine ist aktuell“; Ende am Handy",
+      "titel": "Die Uhr-App startet, das Handy navigiert: grobe Route in einem Stück, ok, Bestwerte; nach dem Neustart „deine ist aktuell“; Ende am Handy",
       "handy": ["nav", "sprung"],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}, "gleich": ["v"], "dann": {"uhr": "wartet", "handy": "idle"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}, "gleich": ["v"], "dann": {"uhr": "wartet", "handy": "idle"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "startmenue"}},
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}, "dann": {"uhr": "route_kommt"}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}, "dann": {"handy": "gesendet"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}, "dann": {"handy": "gesendet"}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": "route:$a"}},
         {"von": "handy", "msg": {"t": "b", "jn": 1, "ja": 600}, "dann": {"uhr": "bestwerte"}},
         {"von": "handy", "msg": {"t": "p", "la": 4750090, "lo": 1150000}},
-        {"von": "uhr", "tu": "neustart", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0", "id": "$a"}, "dann": {"uhr": "wartet"}},
+        {"von": "uhr", "tu": "neustart", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0", "id": "$a"}, "dann": {"uhr": "wartet"}},
         {"von": "handy", "msg": {"t": "k", "id": "$a"}, "nach_ms": 500, "dann": {"uhr": "route:$a", "handy": "gespeichert"}},
         {"von": "handy", "tu": "beenden", "msg": {"t": "e", "id": "$a"}, "dann": {"handy": "nav_aus", "uhr": "zu"}}
       ]
@@ -770,10 +816,9 @@
       "handy": ["nav"],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.6.0"}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.6.0"}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "startmenue"}},
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}, "dann": {"uhr": "route_kommt"}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": ["route:$a", "erkennt_nicht"]}},
         {"von": "handy", "tu": "erkennung an", "msg": {"t": "b", "on": 1, "jn": 0}, "gleich": ["on", "jn"], "dann": {"uhr": "erkennt"}},
         {"von": "handy", "tu": "sprung", "msg": {"t": "c", "k": "air", "v": 900}, "gleich": ["k", "v"], "dann": {"uhr": "hinweis"}},
@@ -787,7 +832,7 @@
       "handy": [],
       "uhr": ["ohne_route", "handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.10.0"}, "gleich": ["v"], "nach_ms": 8500, "dann": {"uhr": "frei"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.10.0"}, "gleich": ["v"], "nach_ms": 8500, "dann": {"uhr": "frei"}},
         {"von": "handy", "tu": "taschenerkennung an", "msg": {"t": "b", "on": 1, "jn": 0}, "gleich": ["on", "jn"], "dann": {"uhr": "erkennt"}},
         {"von": "handy", "tu": "sprung", "msg": {"t": "c", "k": "air", "v": 900, "s": "$sprung"}, "gleich": ["k", "v"], "dann": {"uhr": "hinweis"}},
         {"von": "uhr", "tu": "RUNTER", "msg": {"t": "ca", "k": "air", "s": "$sprung", "y": 0}, "gleich": ["k", "y"], "dann": {"handy": "sprung_verworfen"}}
@@ -799,10 +844,9 @@
       "handy": ["nav", "buddys"],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.8.0"}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.8.0"}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "startmenue"}},
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}, "dann": {"uhr": "route_kommt"}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": "route:$a"}},
         {"von": "handy", "tu": "ansage", "msg": {"t": "c", "k": "tr", "n": "Talweg", "g": 2}, "gleich": ["k", "n", "g"], "dann": {"uhr": "hinweis"}},
         {"von": "handy", "tu": "buddy unterwegs", "msg": {"t": "c", "k": "bn", "n": "Max"}, "gleich": ["k", "n"], "dann": {"uhr": "hinweis"}},
@@ -810,43 +854,17 @@
       ]
     },
     {
-      "id": "fassung-uhr-alt",
-      "titel": "Eine Uhr-App mit einer anderen Fassung: nichts geht hin, die Leiste nennt sie",
-      "nur": "handy",
-      "warum_nur": "Die Uhr sendet immer ihre eigene Fassung.",
-      "handy": ["nav"],
-      "uhr": ["handy"],
-      "schritte": [
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
-        {"von": "uhr", "msg": {"t": "hi", "v": 1, "ver": "1.0.0"}, "dann": {"handy": "fehler:WATCH_OUTDATED"}},
-        {"von": "handy", "still": true, "nach_ms": 30000, "dann": {"handy": "fehler:WATCH_OUTDATED"}}
-      ]
-    },
-    {
-      "id": "fassung-handy-alt",
-      "titel": "Ein Stück mit einer anderen Fassung: die Uhr sagt `x ver` mit ihrer",
-      "nur": "uhr",
-      "warum_nur": "Das Handy sendet immer seine eigene Fassung.",
-      "handy": ["nav"],
-      "uhr": ["geladen"],
-      "schritte": [
-        {"von": "handy", "msg": {"t": "r", "id": "$a", "v": 1}},
-        {"von": "uhr", "msg": {"t": "x", "id": "$a", "c": "ver", "v": 3}, "gleich": ["c", "v"], "dann": {"uhr": "route:t"}}
-      ]
-    },
-    {
       "id": "kleiner-nach-absturz",
-      "titel": "Die Uhr nimmt die Route nicht (zweimal abgestürzt): das Handy schickt sie halb so groß",
-      "handy": ["nav"],
+      "titel": "Die Uhr nimmt die Route nicht (zweimal abgestürzt): das Handy versucht eine kleinere Basis",
+      "handy": ["nav", "sehr_lang"],
       "uhr": ["geladen", "bad:$a"],
       "schritte": [
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}},
         {"von": "uhr", "msg": {"t": "x", "id": "$a", "c": "crash"}, "gleich": ["c"]},
-        {"von": "handy", "msg": {"t": "n", "id": "$b", "np": 1}},
-        {"von": "handy", "msg": {"t": "r", "id": "$b"}},
-        {"von": "uhr", "msg": {"t": "ok", "id": "$b"}, "dann": {"handy": "gespeichert", "uhr": "fragt"}}
+        {"von": "handy", "msg": {"t": "r", "id": "$b", "w": 1}},
+        {"von": "uhr", "dann": {"uhr": "fragt", "handy": "gesendet"}},
+        {"von": "uhr", "tu": "START", "nach_ms": 500},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$b"}, "dann": {"handy": "gespeichert", "uhr": "route:$b"}}
       ]
     },
     {
@@ -855,10 +873,9 @@
       "handy": ["nav"],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "startmenue"}},
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"uhr": "route:$a", "handy": "nav_an"}},
         {"von": "uhr", "tu": "beenden", "msg": {"t": "e", "id": "$a"}, "dann": {"uhr": "zu", "handy": "nav_aus"}}
       ]
@@ -890,7 +907,7 @@
       "handy": [],
       "uhr": ["handy", "fahrt"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0", "rq": ["$f"]}, "dann": {"uhr": ["wartet", "fahrt_wartet"]}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0", "rq": ["$f"]}, "dann": {"uhr": ["wartet", "fahrt_wartet"]}},
         {"von": "handy", "msg": {"t": "wq"}, "nach_ms": 9000},
         {"von": "uhr", "msg": {"t": "w", "id": "$f", "p": 0, "n": 1, "c": "*"}},
         {"von": "handy", "msg": {"t": "wk", "id": "$f"}, "dann": {"uhr": "keine_fahrt"}}
@@ -902,7 +919,7 @@
       "handy": ["frei"],
       "uhr": ["handy", "ohne_route"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}, "nach_ms": 9000, "dann": {"uhr": "frei", "handy": "idle"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}, "nach_ms": 9000, "dann": {"uhr": "frei", "handy": "idle"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "frei"}},
         {"von": "uhr", "tu": "fixe 0-3", "msg": {"t": "g", "la": 4800500, "lo": 900010}},
         {"von": "handy", "msg": {"t": "n", "id": "$a", "np": 1}},
@@ -916,16 +933,16 @@
       "handy": ["nav"],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "startmenue"}},
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"uhr": "route:$a", "handy": "gespeichert"}},
         {"von": "uhr", "tu": "fixe 0-1", "msg": {"t": "g", "la": 4750090, "lo": 1150000}},
         {"von": "uhr", "tu": "fixe 1-40", "msg": {"t": "d", "la": 4750630, "lo": 1150399, "off": 300}},
-        {"von": "handy", "msg": {"t": "n", "id": "$b", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$b"}},
-        {"von": "uhr", "msg": {"t": "ok", "id": "$b"}, "dann": {"uhr": "fragt", "handy": "gespeichert"}}
+        {"von": "handy", "msg": {"t": "r", "id": "$b", "w": 1}},
+        {"von": "uhr", "dann": {"uhr": "fragt", "handy": "gesendet"}},
+        {"von": "handy", "nach_ms": 8500},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$b"}, "dann": {"handy": "gespeichert", "uhr": "route:$b"}}
       ]
     },
     {
@@ -934,10 +951,10 @@
       "handy": ["nav"],
       "uhr": ["geladen"],
       "schritte": [
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
-        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "dann": {"handy": "gespeichert", "uhr": "fragt"}},
-        {"von": "uhr", "tu": "START", "nach_ms": 1000, "dann": {"uhr": "route:$a"}}
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}},
+        {"von": "uhr", "dann": {"uhr": "fragt", "handy": "gesendet"}},
+        {"von": "uhr", "tu": "START", "nach_ms": 1000},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "dann": {"handy": "gespeichert", "uhr": "route:$a"}}
       ]
     },
     {
@@ -946,10 +963,9 @@
       "handy": ["nav"],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "startmenue"}},
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"uhr": "route:$a", "handy": "gespeichert"}},
         {"von": "uhr", "tu": "Route beenden", "msg": {"t": "e", "id": "$a"}, "dann": {"uhr": "frei", "handy": "nav_aus"}}
       ]
@@ -960,13 +976,13 @@
       "handy": ["nav"],
       "uhr": ["geladen"],
       "schritte": [
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}, "verloren": true, "dann": {"handy": "gesendet"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}, "verloren": true, "dann": {"handy": "gesendet"}},
         {"von": "handy", "msg": {"t": "q"}, "dann": {"handy": "unbestaetigt"}},
-        {"von": "uhr", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
-        {"von": "handy", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
-        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "dann": {"handy": "gespeichert", "uhr": "fragt"}}
+        {"von": "uhr", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
+        {"von": "handy", "msg": {"t": "r", "id": "$a", "w": 1}},
+        {"von": "uhr", "dann": {"uhr": "fragt", "handy": "gesendet"}},
+        {"von": "handy", "nach_ms": 8500},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "dann": {"handy": "gespeichert", "uhr": "route:$a"}}
       ]
     },
     {
@@ -975,14 +991,12 @@
       "handy": ["nav"],
       "uhr": ["handy", "ohne_route"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}, "nach_ms": 9000, "dann": {"uhr": "frei", "handy": "idle"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}, "nach_ms": 9000, "dann": {"uhr": "frei", "handy": "idle"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "frei"}},
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}, "verloren": true},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}, "verloren": true, "dann": {"handy": "gesendet"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}, "verloren": true, "dann": {"handy": "gesendet"}},
         {"von": "uhr", "tu": "fixe 0-7", "msg": {"t": "g", "la": 0, "lo": 100}},
-        {"von": "uhr", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
-        {"von": "handy", "msg": {"t": "n", "id": "$a", "np": 2}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
+        {"von": "uhr", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0"}},
+        {"von": "handy", "msg": {"t": "r", "id": "$a", "w": 1}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"uhr": "route:$a", "handy": "gespeichert"}}
       ]
     },
@@ -999,7 +1013,7 @@
           "tu": "start",
           "msg": {
             "t": "hi",
-            "v": 3,
+            "v": 4,
             "m": 40000,
             "tm": 126784,
             "lp": 0,
@@ -1091,7 +1105,7 @@
       "handy": [],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "startmenue"}},
         {"von": "uhr", "tu": "Menü freie Fahrt", "nach_ms": 500, "dann": {"uhr": "frei"}}
       ]
@@ -1102,9 +1116,103 @@
       "handy": [],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 3, "m": 40000, "tm": 126784, "lp": 0}, "verloren": true, "dann": {"uhr": "wartet"}},
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0}, "verloren": true, "dann": {"uhr": "wartet"}},
         {"von": "handy", "still": true, "nach_ms": 8500, "dann": {"uhr": "startmenue"}},
         {"von": "uhr", "tu": "Menü letzte Route", "nach_ms": 500, "dann": {"uhr": "route:t"}}
+      ]
+    },
+    {
+      "id": "fenster-grobe-route",
+      "titel": "Die grobe Route kommt in einem Stück ohne Stummel; ab dem ok navigiert die Uhr bis zum Ziel",
+      "handy": ["nav"],
+      "uhr": ["handy"],
+      "schritte": [
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "handy", "msg": {"t": "nn"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "p": 0, "n": 1, "w": 1, "v": 4, "np": 4, "o": [0, 100], "pts": [0, 39321600, 39321600, 68550656], "am": [0, 668, 1336, 2600], "len": 2600}, "gleich": ["p", "n", "w", "v"]},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": ["route:$a", "punkte:4", "stummel:0", "ziel:2600"]}}
+      ]
+    },
+    {
+      "id": "fenster-verfeinern",
+      "titel": "Feine Punkte ersetzen die Strecke zwischen zwei Ankern; dort ist ein Abzweig zu sehen",
+      "handy": ["nav", "fenster"],
+      "uhr": ["handy"],
+      "schritte": [
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "handy", "msg": {"t": "nn"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "p": 0, "n": 1, "w": 1, "v": 4, "np": 4, "o": [0, 100], "pts": [0, 39321600, 39321600, 68550656], "am": [0, 668, 1336, 2500], "len": 2500}, "gleich": ["p", "n", "w", "v"]},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": ["route:$a", "punkte:4", "stummel:0", "ziel:2500"]}},
+        {"von": "uhr", "msg": {"t": "fp", "id": "$a", "m": 30000, "p": 0, "k": -1}, "gleich": ["k"]},
+        {"von": "handy", "msg": {"t": "f", "id": "$a", "k": 0, "a": 0, "z": 1, "pts": [0, 19660808, 19726328], "am": [0, 334, 668], "br": [1, 41]}, "gleich": ["k"]},
+        {"von": "uhr", "msg": {"t": "fa", "id": "$a", "k": 0, "m": 30000}, "gleich": ["k"], "dann": {"uhr": ["punkte:5", "stummel:1", "ziel:2500"]}}
+      ]
+    },
+    {
+      "id": "fenster-hinten-raeumen",
+      "titel": "Knappes Budget: Ein gefahrenes Detailstück und sein Stummel verschwinden, während vorn ein anderes Detailstück hinzukommt",
+      "handy": ["nav", "fenster"],
+      "uhr": ["handy"],
+      "schritte": [
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "handy", "msg": {"t": "nn"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "p": 0, "n": 1, "w": 1, "v": 4, "np": 4, "o": [0, 100], "pts": [0, 39321600, 39321600, 68550656], "am": [0, 668, 1336, 2500], "len": 2500}, "gleich": ["p", "n", "w", "v"]},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": ["route:$a", "punkte:4", "stummel:0", "ziel:2500"]}},
+        {"von": "uhr", "msg": {"t": "fp", "id": "$a", "m": 30000, "p": 0, "k": -1}, "gleich": ["k"]},
+        {"von": "handy", "msg": {"t": "f", "id": "$a", "k": 0, "a": 0, "z": 1, "pts": [0, 19660808, 19726328], "am": [0, 334, 668], "br": [1, 40]}, "gleich": ["k"]},
+        {"von": "uhr", "tu": "fixe 10-24", "msg": {"t": "fp", "id": "$a", "m": 9050, "p": 1700, "k": 0}, "spaete_quittung": true},
+        {"von": "uhr", "msg": {"t": "fa", "id": "$a", "k": 0, "m": 30000}, "gleich": ["k"], "dann": {"uhr": ["punkte:5", "stummel:1"]}},
+        {"von": "handy", "msg": {"t": "f", "id": "$a", "k": 1, "a": 1, "z": 2, "pts": [0, 19660808, 19726328], "am": [668, 1002, 1336], "br": [1, 40], "drop": 1}, "gleich": ["k"], "raeumt": true},
+        {"von": "uhr", "msg": {"t": "fa", "id": "$a", "k": 1, "m": 30000}, "gleich": ["k"], "dann": {"uhr": ["punkte:5", "stummel:1", "stummel-ab:2", "ziel:2500"]}}
+      ]
+    },
+    {
+      "id": "fenster-stueck-wiederholen",
+      "titel": "Die Quittung des ersten Detailstücks geht verloren; das Handy wiederholt nur dieses Stück, die Uhr ändert die Linie nur einmal",
+      "handy": ["nav", "fenster"],
+      "uhr": ["handy"],
+      "schritte": [
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "handy", "msg": {"t": "nn"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "p": 0, "n": 1, "w": 1, "v": 4, "np": 4, "o": [0, 100], "pts": [0, 39321600, 39321600, 68550656], "am": [0, 668, 1336, 2500], "len": 2500}, "gleich": ["p", "n", "w", "v"]},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": ["route:$a", "punkte:4", "stummel:0", "ziel:2500"]}},
+        {"von": "uhr", "msg": {"t": "fp", "id": "$a", "m": 30000, "p": 0, "k": -1}, "gleich": ["k"]},
+        {"von": "handy", "msg": {"t": "f", "id": "$a", "k": 0, "a": 0, "z": 1, "pts": [0, 19660808, 19726328], "am": [0, 334, 668], "br": [1, 40]}, "gleich": ["k"]},
+        {"von": "uhr", "msg": {"t": "fa", "id": "$a", "k": 0, "m": 30000}, "gleich": ["k"], "verloren": true, "dann": {"uhr": ["punkte:5", "stummel:1"]}},
+        {"von": "handy", "msg": {"t": "f", "id": "$a", "k": 0, "a": 0, "z": 1, "pts": [0, 19660808, 19726328], "am": [0, 334, 668], "br": [1, 40]}, "gleich": ["k"], "wiederholt": true},
+        {"von": "uhr", "msg": {"t": "fa", "id": "$a", "k": 0, "m": 30000}, "gleich": ["k"], "dann": {"uhr": ["punkte:5", "stummel:1"]}}
+      ]
+    },
+    {
+      "id": "fenster-ohne-handy",
+      "titel": "Ohne Handy navigiert die Uhr über den feinen Abschnitt hinaus auf der groben Linie weiter",
+      "handy": ["nav", "fenster"],
+      "uhr": ["handy"],
+      "schritte": [
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "handy", "msg": {"t": "nn"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "p": 0, "n": 1, "w": 1, "v": 4, "np": 4, "o": [0, 100], "pts": [0, 39321600, 39321600, 68550656], "am": [0, 668, 1336, 2500], "len": 2500}, "gleich": ["p", "n", "w", "v"]},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": ["route:$a", "punkte:4", "stummel:0", "ziel:2500"]}},
+        {"von": "uhr", "msg": {"t": "fp", "id": "$a", "m": 30000, "p": 0, "k": -1}, "gleich": ["k"]},
+        {"von": "handy", "msg": {"t": "f", "id": "$a", "k": 0, "a": 0, "z": 1, "pts": [0, 19660808, 19726328], "am": [0, 334, 668], "br": [1, 40]}, "gleich": ["k"]},
+        {"von": "uhr", "msg": {"t": "fa", "id": "$a", "k": 0, "m": 30000}, "gleich": ["k"]},
+        {"von": "uhr", "tu": "Verbindung weg"},
+        {"von": "uhr", "tu": "fixe 0-19", "dann": {"uhr": ["route:$a", "punkte:5", "stummel:1", "weiter:668"]}}
+      ]
+    },
+    {
+      "id": "fenster-naechste-grobe-strecke",
+      "titel": "Eine Route über das Budget hinaus: Das Ziel bleibt gleich, die nächste grobe Strecke beginnt am Ende der ersten",
+      "handy": ["nav", "sehr_lang"],
+      "uhr": ["handy"],
+      "schritte": [
+        {"von": "uhr", "tu": "start", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0}, "gleich": ["v"], "dann": {"uhr": "wartet"}},
+        {"von": "handy", "msg": {"t": "nn"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "p": 0, "n": 1, "w": 1, "v": 4, "np": 3, "o": [0, 100], "pts": [0, 39321600, 39321600], "am": [0, 668, 1336], "len": 4000}, "gleich": ["p", "n", "w", "v"]},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": ["route:$a", "ziel:4000", "reichweite:1336"]}},
+        {"von": "uhr", "tu": "fixe 10-23", "msg": {"t": "fp", "id": "$a", "m": 40000, "p": 1200, "k": -1}, "am_ende": true},
+        {"von": "handy", "msg": {"t": "r", "id": "$b", "p": 0, "n": 1, "w": 1, "v": 4, "np": 3, "o": [1200, 100], "pts": [0, 39321600, 39321600], "am": [1336, 2004, 2672], "len": 4000, "prev": "$a"}, "gleich": ["p", "n", "w", "v"]},
+        {"von": "uhr", "msg": {"t": "ok", "id": "$b"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": ["route:$b", "ziel:4000", "reichweite:2672"]}}
       ]
     },
     {
@@ -1113,8 +1221,7 @@
       "handy": ["nav"],
       "uhr": ["handy"],
       "schritte": [
-        {"von": "handy", "tu": "navigation", "msg": {"t": "n", "id": "$a", "np": 2}, "dann": {"uhr": "route_kommt"}},
-        {"von": "handy", "msg": {"t": "r", "id": "$a"}},
+        {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": "route:$a"}},
         {"von": "handy", "msg": {"t": "nv", "id": "$a", "k": -1, "o": -1, "d": 2400, "c": -1, "r": 2400, "g": -1}},
         {"von": "uhr", "tu": "fixe 0-2", "dann": {"uhr": "werte_handy"}},
@@ -1229,6 +1336,7 @@
           "geraet": "Messung 8.6 (wie viele Routen passen)",
           "faelle": [
             "515.3",
+            "673.8",
             "515.6"
           ]
         },
@@ -1334,9 +1442,31 @@
             "484.1",
             "508.5",
             "527.1",
-            "527.2"
+            "527.2",
+            "673.1"
           ],
           "geraet": "Tischabnahme: Route, ok (Messung 8.2)"
+        },
+        {
+          "was": "Während der Fahrt wird die Linie voraus feiner; gefahrene Details und Stummel geben Speicher frei",
+          "faelle": [
+            "673.2",
+            "673.3",
+            "673.7"
+          ]
+        },
+        {
+          "was": "Geht ein Stück verloren, folgt nur dessen Wiederholung; ohne Handy führt die Uhr auf der geladenen Linie weiter",
+          "faelle": [
+            "673.4",
+            "673.5"
+          ]
+        },
+        {
+          "was": "Bei einer sehr langen Route nennt das Handy die Reichweite ohne Verbindung und sendet die nächste grobe Strecke nach",
+          "faelle": [
+            "673.6"
+          ]
         },
         {
           "was": "Eine neue Route im Lauf ersetzt die alte",

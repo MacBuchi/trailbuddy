@@ -205,6 +205,36 @@ void main() {
         );
         final bigN = _bigOnly > 0 ? _bigOnly : budget;
 
+        // Auf derselben Strecke erst die Basis allein beobachten. Die Zeit
+        // bis zur Quittung enthält nur eine Routennachricht. Der separate
+        // Zustandsabruf prüft, dass die Linie wirklich navigierbar ist.
+        final windowPoints = _line(77, 1200);
+        final windowPlan = WatchWindowPlan(windowPoints, NavSections.none);
+        final windowBase = windowPlan.base(maxPoints: budget)!;
+        final basePart = windowBase.part();
+        if (_bigOnly == 0 && !_breakOk) {
+          await step('grobe Route in einem Stück navigierbar', () async {
+            final clock = Stopwatch()..start();
+            if (basePart['n'] != 1 || basePart.containsKey('br')) return false;
+            await send(basePart);
+            final ack = await waitFor(
+              (m) => m['t'] == 'ok' && m['id'] == windowBase.route.id,
+            );
+            if (ack == null) return false;
+            debugPrint(
+              'BENCH Speicher erste Basis: ${clock.elapsedMilliseconds} ms bis ok',
+            );
+            return await stateUntil(
+                  (s) =>
+                      s['id'] == windowBase.route.id &&
+                      s['ready'] == true &&
+                      s['np'] == windowBase.route.pointCount &&
+                      s['br'] == 0,
+                ) !=
+                null;
+          });
+        }
+
         if (_bigOnly == 0) {
           final r = watchRouteOf(_line(42, 20), NavSections.none)!;
           final entry = WatchShelfEntry(
@@ -613,6 +643,85 @@ void main() {
             ),
           ),
         );
+        if (_bigOnly == 0) {
+          // Wechsel unter laufender Aufnahme. Jeder neue Detailabschnitt
+          // ersetzt den vorigen; nach jeder Quittung die aktive Geometrie
+          // und den Spitzenverbrauch der laufenden Instanz kontrollieren.
+          await step('Fenstertausch bleibt im Budget', () async {
+            await send(basePart);
+            final pending = await stateUntil(
+              (s) => s['pend'] == windowBase.route.id,
+            );
+            if (pending == null) return false;
+            await send({'t': '_t', 'ms': 9000});
+            if (await stateUntil(
+                  (s) => s['ready'] == true && s['id'] == windowBase.route.id,
+                ) ==
+                null) {
+              return false;
+            }
+            var anchor = 0;
+            for (var seq = 0; seq < 2; seq++) {
+              final stop = windowPlan.detailEnd(windowBase, anchor);
+              final line = windowPlan.detailLine(windowBase, anchor, stop);
+              final branches = [
+                for (var i = 1; i < line.length; i += 6)
+                  (
+                    index: i,
+                    at: line[i],
+                    end: LatLng(line[i].latitude, line[i].longitude + 0.0003),
+                  ),
+              ];
+              final detail = windowPlan.detail(
+                windowBase,
+                start: anchor,
+                sequence: seq,
+                drop: anchor,
+                branches: branches,
+              );
+              if (detail == null) return false;
+              await send(detail.message);
+              final ack = await waitFor(
+                (m) =>
+                    m['t'] == 'fa' &&
+                    m['id'] == windowBase.route.id &&
+                    m['k'] == seq,
+              );
+              if (ack == null || ack['m'] is! int || (ack['m'] as int) <= 0) {
+                return false;
+              }
+              final state = await stateUntil(
+                (s) =>
+                    s['id'] == windowBase.route.id &&
+                    s['k'] == seq &&
+                    s['rec'] == 1 &&
+                    s['ready'] == true,
+              );
+              if (state == null) return false;
+              memLine('Fenster $seq', state);
+              final np = state['np'] as int;
+              final stubs = state['br'] as int;
+              debugPrint(
+                'BENCH Speicher Fenster $seq: $np Punkte, $stubs Stummel',
+              );
+              final newPoints = (detail.message['pts'] as List).length;
+              final newStubs = (detail.message['br'] as List).length ~/ 2;
+              final expected =
+                  windowBase.route.pointCount +
+                  newPoints -
+                  (detail.end - anchor + 1);
+              if (np != expected ||
+                  np > budget ||
+                  stubs == 0 ||
+                  stubs != newStubs ||
+                  (state['peak'] as int) >= (state['tot'] as int)) {
+                return false;
+              }
+              anchor = detail.end;
+            }
+            return true;
+          });
+        }
         debugPrint('BENCH result grün');
       } on _StepFailed catch (e) {
         debugPrint('BENCH result rot: ${e.step}');

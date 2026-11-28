@@ -902,8 +902,14 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('nav-go')));
       await settle(tester, frames: 20);
-      final parts = watch.routeParts;
-      expect(parts, isNotEmpty);
+      final base = watch.routeParts.single;
+      final id = base['id'] as String;
+      watch.answer({'t': 'ok', 'id': id});
+      watch.windowProgress(id);
+      await settle(tester, frames: 20);
+      expect(base, isNot(contains('br')));
+      final parts = watch.detailParts;
+      expect(parts, hasLength(1));
       // Auf dem Draht gepackt (Protokoll 2): [Punkt, (dLat << 16) | dLon].
       final packed = [
         for (final p in parts) ...?(p['br'] as List?),
@@ -927,7 +933,7 @@ void main() {
       expect(br[1].abs() + br[4].abs(), lessThanOrEqualTo(2));
       // Der Punkt der Kreuzung ist ein Punkt der Linie an 48,0°.
       final pts = [for (final p in parts) ...(p['pts'] as List).cast<int>()];
-      var lat = (parts.first['o'] as List<int>)[0];
+      var lat = (base['o'] as List<int>)[0];
       for (var i = 0; i <= br[0]; i++) {
         lat += watchUnpack(pts[i]).$1;
       }
@@ -1193,7 +1199,7 @@ void main() {
     },
   );
 
-  testWidgets('671.3 die Leiste nennt die km, die auf die Uhr passen', (
+  testWidgets('673.6 die Leiste warnt bei einer teilweise geladenen Route', (
     tester,
   ) async {
     final watch = FakeGarminBridge.connected();
@@ -1312,126 +1318,40 @@ void main() {
     expect(watch.sent[watch.sent.length - 2], [
       {'t': 'k', 'id': id},
     ]);
-    // Eine andere Kennung: Die aktuelle geht, angekündigt vor den Stücken.
+    // Eine andere Kennung: Die aktuelle Basis geht sofort als ein Stück.
+    final before = watch.sent.length;
     watch.hello('00000000');
     await settle(tester, frames: 4);
     expect(watch.routeParts.where((m) => m['p'] == 0), hasLength(2));
-    final announce = watch.sent.indexWhere(
-      (b) => b.length == 1 && b.single['t'] == 'n',
-      batches + 2,
-    );
-    final parts = watch.sent.indexWhere(
-      (b) => b.isNotEmpty && b.first['t'] == 'r',
-      batches + 2,
-    );
-    expect(
-      announce,
-      greaterThanOrEqualTo(0),
-      reason: 'die Uhr zeigt den Lader statt der alten Route',
-    );
-    expect(announce, lessThan(parts));
-    expect(watch.sent[announce].single, {
-      't': 'n',
-      'np': watch.sent[parts].length,
-      'id': id,
-    });
+    expect(watch.sent[before].single, containsPair('t', 'r'));
+    expect(watch.sent[before].single, containsPair('n', 1));
   });
 
-  testWidgets(
-    '#449: meldet sich die Uhr, während die Route noch rechnet, hört sie gleich „es kommt eine"',
-    (tester) async {
-      final watch = FakeGarminBridge.connected();
-      final branches = Completer<List<WatchBranch>>();
-      await startFromRides(
-        tester,
-        garmin: watch,
-        overrides: [
-          watchBranchesLoaderProvider.overrideWithValue((_) => branches.future),
-        ],
-      );
-      await tester.tap(find.byKey(const ValueKey('nav-go')));
-      await settle(tester, frames: 4);
-      expect(
-        watch.routeParts,
-        isEmpty,
-        reason: 'die Abzweigungen rechnen noch',
-      );
-      watch.hello(null);
-      await settle(tester, frames: 2);
-      expect(watch.sent.last, [
-        {'t': 'n', 'np': 0},
-      ]);
-      branches.complete(const []);
-      await settle(tester, frames: 10);
-      expect(
-        watch.routeParts,
-        isNotEmpty,
-        reason: 'danach gehen die Stücke wie gewohnt',
-      );
-    },
-  );
-
-  testWidgets(
-    '#449: spricht die Uhr-App eine andere Fassung, geht nichts hin — die Leiste nennt die veraltete Seite',
-    (tester) async {
-      final watch = FakeGarminBridge.connected()
-        ..openResult = WatchOpen.prompted;
-      await startFromRides(tester, garmin: watch);
-      await tester.tap(find.byKey(const ValueKey('nav-go')));
-      await settle(tester, frames: 10);
-      watch.hello(null, v: kWatchProtocol - 1);
-      await settle(tester, frames: 4);
-      expect(
-        watch.routeParts,
-        isEmpty,
-        reason: 'eine alte Uhr-App verwürfe sie',
-      );
-      expect(
-        find.byKey(const ValueKey('map-watch-outdated-watch')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('nav-watch-status-failed')),
-        findsOneWidget,
-      );
-      watch.hello(null, v: null); // ganz alte Uhr-App ohne Fassung
-      await settle(tester, frames: 4);
-      expect(watch.routeParts, isEmpty);
-      // Die Uhr-App ist neuer als die App auf dem Handy.
-      watch.hello(null, v: kWatchProtocol + 1);
-      await settle(tester, frames: 4);
-      expect(watch.routeParts, isEmpty);
-      expect(
-        find.byKey(const ValueKey('map-watch-outdated-phone')),
-        findsOneWidget,
-      );
-      // Neu aufgespielt: Die Route geht.
-      watch.hello(null);
-      await settle(tester, frames: 4);
-      expect(watch.routeParts, isNotEmpty);
-      // Kommt die andere Fassung erst als Antwort auf ein Stück, ebenso.
-      watch.answer({
-        't': 'x',
-        'id': watch.routeParts.first['id'],
-        'c': 'ver',
-        'v': kWatchProtocol - 1,
-      });
-      await settle(tester, frames: 4);
-      expect(
-        find.byKey(const ValueKey('map-watch-outdated-watch')),
-        findsOneWidget,
-      );
-      final sends = watch.sent.length;
-      watch.reconnect();
-      await settle(tester, frames: 4);
-      expect(
-        watch.routeParts.where((m) => m['p'] == 0),
-        hasLength(1),
-        reason: 'nichts geht noch einmal hin',
-      );
-      expect(watch.sent.length, lessThanOrEqualTo(sends + 1));
-    },
-  );
+  testWidgets('673.1 die Basis wartet nicht auf Abzweigungen', (tester) async {
+    final watch = FakeGarminBridge.connected();
+    final branches = Completer<List<WatchBranch>>();
+    await startFromRides(
+      tester,
+      garmin: watch,
+      overrides: [
+        watchBranchesLoaderProvider.overrideWithValue((_) => branches.future),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('nav-go')));
+    await settle(tester, frames: 4);
+    final base = watch.routeParts.single;
+    expect(base['w'], 1);
+    expect(base['n'], 1);
+    expect(base, isNot(contains('br')));
+    watch.answer({'t': 'ok', 'id': base['id']});
+    watch.windowProgress(base['id'] as String);
+    await settle(tester, frames: 4);
+    expect(find.byKey(const ValueKey('map-watch-stored')), findsOneWidget);
+    expect(watch.detailParts, isEmpty);
+    branches.complete(const []);
+    await settle(tester, frames: 4);
+    expect(watch.detailParts, isNotEmpty);
+  });
 
   testWidgets(
     '#449: nach dem „gespeichert" geht die Position des Handys, bis die Uhr eigenes GPS meldet',
@@ -1684,7 +1604,7 @@ void main() {
   });
 
   testWidgets(
-    '#449: Höhen und Abzweigungen rechnen schon, während das Startblatt offen ist',
+    '673: Das Startblatt bereitet die Basis vor, ohne Abzweigungen zu laden',
     (tester) async {
       final watch = FakeGarminBridge.connected()..autoStore = true;
       final branches = Completer<List<WatchBranch>>();
@@ -1700,14 +1620,14 @@ void main() {
         ],
       );
       await settle(tester, frames: 4);
-      expect(calls, 1, reason: 'die Uhr ist gefunden, das Blatt noch offen');
+      expect(calls, 0, reason: 'Stummel gehören zum bestätigten Fenster');
       expect(watch.routeParts, isEmpty, reason: 'gesendet wird erst mit „Los"');
       branches.complete(const []);
       await settle(tester, frames: 2);
       await tester.tap(find.byKey(const ValueKey('nav-go')));
       await settle(tester, frames: 10);
       expect(watch.routeParts, isNotEmpty);
-      expect(calls, 1, reason: '„Los" rechnet nicht noch einmal');
+      expect(calls, 0, reason: 'es gab noch keinen Fortschritt von der Uhr');
       final container = ProviderScope.containerOf(
         tester.element(find.byKey(const ValueKey('nav-stop'))),
       );
@@ -1732,7 +1652,7 @@ void main() {
         ],
       );
       await settle(tester, frames: 4);
-      expect(calls, 1);
+      expect(calls, 0);
       final container = ProviderScope.containerOf(
         tester.element(find.byKey(const ValueKey('nav-go'))),
       );
@@ -1748,7 +1668,7 @@ void main() {
       ], 'Hausrunde');
       await settle(tester, frames: 10);
       expect(sync.loads, before + 1, reason: 'das Verworfene zählt nicht');
-      expect(calls, 2);
+      expect(calls, 0);
       expect(watch.routeParts, isNotEmpty);
     },
   );

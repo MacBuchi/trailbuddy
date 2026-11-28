@@ -2,6 +2,14 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## Start navigating on the watch after the first transfer
+
+*Version 0.209.0 (watch app 1.12.0), 2026-11-28*
+
+The watch receives a coarse route first. As you ride, the phone fills in the bends and junctions ahead. If the connection drops, you can keep following the line already on the watch.
+
+For very long routes, the phone shows how far the watch can guide you on its own. While connected, it sends the next stretch as you ride.
+
 ## The watch: more route, the phone's numbers, a start menu
 
 *Version 0.208.0 (watch app 1.11.0), 2026-11-28*

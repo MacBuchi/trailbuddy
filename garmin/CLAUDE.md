@@ -74,11 +74,19 @@ Abbiegehinweise.
   Striche. Ein Absturz am Gerät steht in `GARMIN/APPS/LOGS/CIQ_LOG.YML`
   (vor dem Sync lesen, danach heißt es `.BAK`) — mit Datei, Zeile und
   Funktion, sobald die `.prg` von `tool/garmin_build.sh` kommt.
+- **Protokoll 4** (#673, Uhr 1.12.0): Die Basis der laufenden Navigation
+  passt in ein Routenstück. Ihre Anker und die späteren Detailpunkte
+  haben Meter entlang der gesamten Originalroute. Die Verfolgung muss
+  ihren Stand und einen ausstehenden Sprungkandidaten beim Verfeinern
+  und Räumen behalten. Lokale Abzweigungen gehören zum Detailabschnitt.
+  Ein Detailstück wird erst nach der Übernahme quittiert; ein verlorenes
+  ACK muss die Uhr bei erneuter Zustellung ohne erneuten Umbau senden.
+  Die Ablage ist für Fahrten ohne Handy und reicht bis zum Ziel.
 - **Protokoll 3** (#659/#664/#671/#672, 1.11.0; Konzept 2): wie 2, dazu
   Speicher im „hallo", `nv`, `nn`, `nm`/`len`/`hm` in jedem Kopf. Keine
   Versionsweichen mehr (Betreiber 2026-11-28). Die Testroute
-  (`resources/route/route.json`) trägt `v` 3 — nach einer neuen Fassung mit
-  `tool/garmin_route.py --points 1000` neu schreiben, sonst lädt sie nicht
+  (`resources/route/route.json`) trägt das aktuelle `v`. Nach einer neuen
+  Fassung mit `tool/garmin_route.py --points 1000` neu schreiben
   (`resourceRouteDecodes`). **Gepackt seit Protokoll 2** (`PhoneRoute.mc`): je Punkt eine Zahl
   `(dLat << 16) | dLon`, Höhen zu zweit, Stummel `[Punkt, gepackt]`.
   `unpackHi/Lo` maskieren, damit es nicht darauf ankommt, ob `>>` das
@@ -273,8 +281,17 @@ Abbiegehinweise.
   `kWatchPointBytes` 21 und `kWatchReserveBytes` 19 KB: Budget 830.
   `main` (1.10.2) nahm 700 nicht mehr (Befund oben). Wer an der Uhr
   etwas dazubaut, misst mit `CHAIN_BIG=N tool/garmin_bench.sh chain`
-  (900 muss gehen, sonst die Reserve anheben) und die ganze Kette mit dem
-  Budget aus dem „hallo" (`tool/garmin_bench.sh chain`).
+  und prüft die ganze Kette mit dem Budget aus dem „hallo"
+  (`tool/garmin_bench.sh chain`). In 1.12.0 (#673) blieb beim „hallo"
+  27,5 KiB frei. Der Wechsel zweier Routen mit 900 Punkten stieß an
+  die Speicherschranke. Mit 21 KiB Reserve sind es im Kettenstand
+  320 Punkte. Mit Aufzeichnung und Wechsel lag die gemessene Spitze
+  bei 109,2 von 123,8 KiB (Konzept 12.3). Auch 500 Punkte ohne
+  Speicherangabe gehen samt Wechsel (Spitze 114,4 KiB). Der
+  größere Protokoll-4-Vorführbau ist mit 1000 Punkten im fēnix-5-Heap
+  abgestürzt. `--demo` und `--run` erzeugen
+  standardmäßig 300 Punkte. Die eingecheckte 1000-Punkte-Ressource
+  prüft weiter den Decoder im Unit-Test.
 - **Die Werte des Handys** (#659, `nv`, `WatchCore.phoneValues`): je Fix
   und je `nv` gerechnet, nicht je Bild; `NavView.phoneVals` ist null oder
   `[k, o, d, c, r, g]` und nur gesetzt, wenn `o`/`k` zu `sectionAt`/

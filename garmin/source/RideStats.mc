@@ -135,6 +135,17 @@ class RideStats {
         heartRate = old.heartRate;
     }
 
+    //! Die letzten Messwerte verwenden den Kartenrahmen der alten Basis.
+    function routeFrame(old as NavRoute, next as NavRoute) as Void {
+        var x = _lastX;
+        var y = _lastY;
+        if (x == null || y == null) { return; }
+        var p = next.toLocal(old.lat0 + y.toDouble() / NavRoute.K_LAT,
+            old.lon0 + x.toDouble() / old.kLon);
+        _lastX = p[0];
+        _lastY = p[1];
+    }
+
     //! Gibt es Bestwerte zu zeigen? `on` allein (#514) ist keiner.
     function hasBests() as Boolean {
         return best("jn") + best("wn") + best("sn") > 0;

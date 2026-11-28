@@ -92,6 +92,7 @@ Future<void> putOnWatch(
     maxPoints:
         ref.read(watchSyncProvider.notifier).budget ?? kWatchDefaultPoints,
     name: name,
+    allowCut: false,
   );
   if (route == null) return say(l.watchShelfUnfit);
   final entry = WatchShelfEntry(
@@ -117,12 +118,7 @@ Future<void> putOnWatch(
     WatchShelfPut.notInstalled => l.watchShelfNotInstalled,
   };
   final going = put == WatchShelfPut.sending || put == WatchShelfPut.waiting;
-  final cut = route.cutM;
-  say(
-    going && cut != null
-        ? '$text ${l.watchShelfCut(formatMeters(cut))}'
-        : (strong && going ? '$text ${l.watchShelfSimplified}' : text),
-  );
+  say(strong && going ? '$text ${l.watchShelfSimplified}' : text);
 }
 
 /// Die Ablage ist voll: welche Route soll weichen? Null heißt abbrechen.
@@ -206,7 +202,6 @@ class WatchShelfScreen extends ConsumerWidget {
                 WatchShelfFailure.refused => l.watchShelfFailedRefused(
                   s.failed!,
                 ),
-                WatchShelfFailure.outdated => l.watchShelfFailedOutdated,
                 WatchShelfFailure.unconfirmed => l.watchShelfWaitingForReply,
               }),
             ),
