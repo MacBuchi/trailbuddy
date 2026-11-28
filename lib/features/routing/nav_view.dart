@@ -29,13 +29,7 @@ import '../garmin/garmin_bridge.dart' show WatchStatus, garminBridgeProvider;
 import '../garmin/watch_presence.dart'
     show WatchRecord, kWatchFixApartM, watchPresenceProvider;
 import '../garmin/watch_providers.dart'
-    show
-        WatchSyncPhase,
-        kWatchOutdatedPhone,
-        kWatchOutdatedWatch,
-        kWatchTooBig,
-        watchStatusProvider,
-        watchSyncProvider;
+    show WatchSyncPhase, kWatchTooBig, watchStatusProvider, watchSyncProvider;
 import '../map/map_buttons.dart';
 import '../map/map_view/map_view.dart';
 import '../rides/airtime_live.dart';
@@ -868,14 +862,6 @@ class _WatchBadge extends ConsumerWidget {
       WatchSyncPhase.failed when sync.error == kWatchTooBig => (
         _p.warningText,
         l.mapWatchTooBig,
-      ),
-      WatchSyncPhase.failed when sync.error == kWatchOutdatedWatch => (
-        _p.warningText,
-        l.mapWatchOutdatedWatch,
-      ),
-      WatchSyncPhase.failed when sync.error == kWatchOutdatedPhone => (
-        _p.warningText,
-        l.mapWatchOutdatedPhone,
       ),
       WatchSyncPhase.failed => (_p.warningText, l.mapWatchFailed),
       WatchSyncPhase.prompted => (_p.muted, l.mapWatchPrompted),

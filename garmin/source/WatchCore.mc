@@ -103,6 +103,9 @@ class WatchCore {
     hidden var _nv as Dictionary? = null;
     hidden var _nvAt as Number = 0;
     hidden var _nvAlong as Float = 0.0;
+    hidden var _ackBase as String? = null;
+    hidden var _progressAt as Number = 0;
+    hidden var _progressM as Number = -1;
     hidden var _along as Float = 0.0;
     hidden var _nvOn as Boolean = false;
 
@@ -239,6 +242,7 @@ class WatchCore {
         _sensorCue = null;
         _nv = null;
         _along = 0.0;
+        _progressM = -1;
         ui = _host.newView(self);
         if (free) { ui.setFree(); }
         ui.setRecord(log.state(), log.trailOpen());
@@ -386,6 +390,10 @@ class WatchCore {
             "m" => st.freeMemory, "tm" => st.totalMemory, "lp" => free ? 0 : route.size()} as Dictionary;
         var id = PhoneRoute.currentId();
         if (id != null) { msg["id"] = id; }
+        if (route.progressive && route.isReady() && route.id.equals(id)) {
+            msg["k"] = route.lastRefinement;
+            msg["p"] = progressMeters();
+        }
         var bad = CrashGuard.bad();
         if (bad != null) { msg["bad"] = bad; }
         // Die wartenden Fahrten: Das Handy antwortet mit `wq` („schick").
@@ -475,6 +483,7 @@ class WatchCore {
         // Ohne Route die freie Fahrt: GPS für Spur, Zahlen und Aufzeichnung,
         // aber kein Verfolgen (der Platzhalter läge „abseits").
         _host.gps(true, free);
+        if (route.progressive) { basisReady(); }
     }
 
     //! Der Start wartet aufs Handy: der Lader im Takt, und ist die Zeit um,
@@ -957,6 +966,7 @@ class WatchCore {
         if (!(id instanceof String)) { id = null; }
         if ("q".equals(t)) {
             sayHello();
+            if (!closing && !free && wait == 0) { progressReport(true); }
         } else if ("wq".equals(t)) {
             // Eine Antwort auf „hallo": Der Absturz-Ring kam mit an.
             EventLog.delivered();
@@ -982,6 +992,8 @@ class WatchCore {
             if (wait == WAIT_ANSWER || wait == WAIT_ROUTE) {
                 endWait();
                 loadStored();
+            } else if (!closing && !free && wait == 0) {
+                progressReport(true);
             }
         } else if ("nn".equals(t)) {
             EventLog.delivered();
@@ -1020,6 +1032,8 @@ class WatchCore {
             _buddiesAt = now;
         } else if ("r".equals(t)) {
             routePart(d, id);
+        } else if ("f".equals(t)) {
+            if (id != null && id.equals(route.id) && !closing && !free) { refinement(d, id); }
         } else if ("sd".equals(t)) {
             // Aus der Ablage nehmen (#515); die Antwort sagt, was bleibt.
             PhoneRoute.unshelve(id);
@@ -1085,6 +1099,19 @@ class WatchCore {
         // Eine Route für die Ablage lädt nicht: Sie zählt erst gegen sich,
         // wenn sie gestartet wird ([shelfChoice]).
         var shelf = d["sh"] == 1;
+        var progressive = d["w"] == 1;
+        var continuing = progressive && !closing && !free && route.progressive && route.isReady()
+            && route.id.equals(d["prev"]) && !route.id.equals(rid);
+        if (continuing) {
+            var am = d["am"];
+            if (!(am instanceof Array) || am.size() < 2 || !(am[0] instanceof Number)
+                    || !(am[am.size() - 1] instanceof Number) || am[0] > route.coverageEnd()
+                    || am[am.size() - 1] <= route.coverageEnd() || d["len"] != route.lengthM
+                    || pendingId != null || wait != 0) {
+                if (rid != null) { toPhone({"t" => "x", "id" => rid, "c" => "bad"}); }
+                return;
+            }
+        }
         if (rid != null && !shelf) { CrashGuard.risk(rid); }
         var id = PhoneRoute.take(d);
         var err = PhoneRoute.lastError;
@@ -1092,7 +1119,6 @@ class WatchCore {
         if (err != null) {
             if (rid != null) {
                 var x = {"t" => "x", "id" => rid, "c" => err} as Dictionary;
-                if ("ver".equals(err)) { x["v"] = PhoneRoute.PROTOCOL; }
                 toPhone(x);
             }
             return;
@@ -1110,9 +1136,16 @@ class WatchCore {
             return;
         }
         // Die Antwort auf eine vollständige Route (Konzept 2): gespeichert.
-        toPhone({"t" => "ok", "id" => id});
+        if (!progressive) { toPhone({"t" => "ok", "id" => id}); }
+        if (progressive) { _ackBase = id; }
         if (id.equals(route.id) && route.isReady()) {
             CrashGuard.calm();
+            if (progressive) { basisReady(); }
+            return;
+        }
+        if (progressive && id.equals(pendingId)) { return; }
+        if (continuing) {
+            continueRoute(id);
             return;
         }
         // Kurz am Handgelenk: Die neue Route ist da (#449, 2026-11-05).
@@ -1133,6 +1166,83 @@ class WatchCore {
         } else {
             swapAt = now + 1;
         }
+    }
+
+    //! Eine Anschlussbasis bleibt derselbe Fahrtverlauf. Beide Basen
+    //! sind klein genug, um den Wechsel ohne Lader und GPS-Pause zu machen.
+    hidden function continueRoute(id as String) as Void {
+        var next = PhoneRoute.route();
+        if (next == null) {
+            toPhone({"t" => "x", "id" => id, "c" => "bad"});
+            return;
+        }
+        while (!next.decodeStep(DECODE_BUDGET)) {}
+        if (next.failed) {
+            toPhone({"t" => "x", "id" => id, "c" => "bad"});
+            return;
+        }
+        var old = route;
+        var counts = stats.ridden;
+        var ridden = new Array<Boolean>[next.secFrom.size()];
+        for (var n = 0; n < ridden.size(); n++) {
+            ridden[n] = false;
+            var start = next.cum[next.secFrom[n]];
+            var end = next.cum[next.secTo[n]];
+            for (var k = 0; k < counts.size(); k++) {
+                if (counts[k] && next.secName[n].equals(old.secName[k])
+                        && start < old.cum[old.secTo[k]] && old.cum[old.secFrom[k]] < end) {
+                    ridden[n] = true;
+                    break;
+                }
+            }
+        }
+        stats.ridden = ridden;
+        stats.routeFrame(old, next);
+        route = next;
+        tracker.route = next;
+        ui.routeChanged(next);
+        _nv = null;
+        _progressM = -1;
+        phoneValues();
+        _calmAt = now + CrashGuard.CALM_MS;
+        basisReady();
+    }
+
+    hidden function basisReady() as Void {
+        if (route.id.equals(_ackBase)) {
+            _ackBase = null;
+            toPhone({"t" => "ok", "id" => route.id, "k" => route.lastRefinement,
+                "m" => System.getSystemStats().freeMemory, "p" => progressMeters()});
+        }
+        progressReport(true);
+    }
+
+    hidden function refinement(d as Dictionary, id as String) as Void {
+        var err = route.refine(d, System.getSystemStats().freeMemory);
+        var k = d["k"];
+        if (err != null) {
+            toPhone({"t" => "x", "id" => id, "k" => k, "c" => err,
+                "m" => System.getSystemStats().freeMemory});
+            return;
+        }
+        ui.routeChanged(route);
+        toPhone({"t" => "fa", "id" => id, "k" => k, "m" => System.getSystemStats().freeMemory});
+    }
+
+    hidden function progressMeters() as Number {
+        var p = Math.round(tracker.alongM()).toNumber();
+        var start = route.cum[0].toNumber();
+        return p < start ? start : p;
+    }
+
+    hidden function progressReport(force as Boolean) as Void {
+        if (!route.progressive || !route.isReady() || !_host.connected()) { return; }
+        var p = progressMeters();
+        if (!force && (p - _progressM < 100 || now - _progressAt < 10000)) { return; }
+        _progressAt = now;
+        if (force || p > _progressM) { _progressM = p; }
+        toPhone({"t" => "fp", "id" => route.id, "m" => System.getSystemStats().freeMemory,
+            "p" => p, "k" => route.lastRefinement});
     }
 
     (:diag)
@@ -1235,7 +1345,7 @@ class WatchCore {
         }
         if (_phoneFixed) {
             _phoneFixed = false;
-            tracker = new NavTracker(route);
+            if (!route.progressive) { tracker = new NavTracker(route); }
         }
         if (route.relative) { route.anchor(lat, lon); }
         var p = route.toLocal(lat, lon);
@@ -1250,6 +1360,7 @@ class WatchCore {
         phoneValues();
         ui.setState(s, speed, false);
         showBuddies(false);
+        progressReport(false);
         // #500: Die Uhr meldet ihren Stand, wenn sie ihn braucht — jenseits
         // ihrer Sicht, und erst 300 m weiter als zuletzt (Konzept 2).
         var drift = tracker.driftM(ui.reachM());

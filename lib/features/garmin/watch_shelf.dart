@@ -29,10 +29,6 @@ import '../rides/ride_store.dart' show FileRideStore;
 import 'garmin_bridge.dart';
 import 'watch_route.dart';
 
-/// Spricht die Uhr-App dasselbe Protokoll? Eine andere Fassung bekommt
-/// keine Stücke (seit Protokoll 3 ohne Versionsweiche, #671).
-bool watchKnowsShelf(int? v) => v == kWatchProtocol;
-
 /// So viele Routen liegen höchstens auf der Uhr (`PhoneRoute.SHELF_MAX`;
 /// E3: drei, bis Messung 8.6 eine andere Zahl sagt).
 const kWatchShelfMax = 3;
@@ -165,8 +161,8 @@ class WatchShelfJob {
 }
 
 /// Warum ein Auftrag nicht ankam: kein Platz, die Uhr konnte ihn nicht
-/// nehmen (Speicher, Absturz, Form), die Uhr-App ist zu alt.
-enum WatchShelfFailure { full, refused, outdated, unconfirmed }
+/// nehmen (Speicher, Absturz, Form).
+enum WatchShelfFailure { full, refused, unconfirmed }
 
 final watchShelfTraceProvider =
     StateProvider<({DateTime at, String? version, String event})?>(
@@ -342,9 +338,7 @@ enum WatchShelfPut {
 class WatchShelf extends Notifier<WatchShelfState> {
   StreamSubscription<Object?>? _messages;
 
-  /// Die Fassung der Uhr-App aus ihrem „hallo" — gesetzt heißt: Sie hat
-  /// sich in diesem Lauf gemeldet.
-  int? _ver;
+  String? _version;
   bool _heard = false;
   Timer? _ackTimer;
   WatchShelfJob? _sending;
@@ -466,11 +460,9 @@ class WatchShelf extends Notifier<WatchShelfState> {
     final hello = watchHelloOf(message);
     if (hello.hello) {
       _heard = true;
-      _ver = hello.v;
+      _version = hello.ver;
       _trace('hi');
-      if (watchKnowsShelf(_ver)) {
-        _confirm(watchShelfOf(message)!.entries, hello: true);
-      }
+      _confirm(watchShelfOf(message)!.entries, hello: true);
       _flush();
       return;
     }
@@ -498,7 +490,6 @@ class WatchShelf extends Notifier<WatchShelfState> {
           failed: () => sending.entry?.name,
           failure: () => switch (error.code) {
             kWatchErrFull => WatchShelfFailure.full,
-            kWatchErrVersion => WatchShelfFailure.outdated,
             _ => WatchShelfFailure.refused,
           },
         ),
@@ -543,17 +534,6 @@ class WatchShelf extends Notifier<WatchShelfState> {
   /// sich gemeldet hat und die Ablage kennt.
   void _flush() {
     if (!_heard || state.sendingId != null || state.jobs.isEmpty) return;
-    if (!watchKnowsShelf(_ver)) {
-      if (state.failure != WatchShelfFailure.outdated) {
-        _set(
-          state.copyWith(
-            failed: () => state.pending.firstOrNull?.name,
-            failure: () => WatchShelfFailure.outdated,
-          ),
-        );
-      }
-      return;
-    }
     final job = state.jobs.first;
     _sending = job;
     _set(
@@ -569,7 +549,7 @@ class WatchShelf extends Notifier<WatchShelfState> {
   void _trace(String event) {
     ref.read(watchShelfTraceProvider.notifier).state = (
       at: DateTime.now(),
-      version: _ver?.toString(),
+      version: _version,
       event: event,
     );
   }

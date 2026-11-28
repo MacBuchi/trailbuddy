@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:trailbuddy/features/garmin/watch_buddies.dart'
     show decodeVoiceWatch, encodeVoiceWatch;
 import 'package:trailbuddy/features/garmin/watch_providers.dart';
@@ -139,7 +140,10 @@ void main() {
 
   for (final g in _talks()) {
     if (g['nur'] == 'uhr') continue;
-    testWidgets('Gespräch ${g['id']}: ${g['titel']}', (tester) async {
+    final description = g['id'] == 'fenster-stueck-wiederholen'
+        ? 'Gesprächsprobe wiederholt nur das offene Detailstück'
+        : 'Gespräch ${g['id']}: ${g['titel']}';
+    testWidgets(description, (tester) async {
       await _PhoneSide(tester, g).play();
     });
   }
@@ -170,6 +174,15 @@ class _PhoneSide {
     phone = WatchPhone(
       trails: setup.contains('frei') ? [freeTrail()] : const [],
       jumped: setup.contains('sprung'),
+      branches: setup.contains('fenster')
+          ? (line) async => [
+              (
+                index: 0,
+                at: line.first,
+                end: LatLng(line.first.latitude, line.first.longitude + .001),
+              ),
+            ]
+          : null,
       overrides: [
         airtimeAnswerProvider.overrideWithValue(({
           required actionId,
@@ -219,7 +232,14 @@ class _PhoneSide {
         case null:
           break;
         case 'navigation':
-          phone.navigate();
+          phone.navigate(
+            route: (talk['handy'] as List<dynamic>).contains('sehr_lang')
+                ? [
+                    for (var i = 0; i <= 400; i++)
+                      phoneM(i.isEven ? 0 : 100, i * 10.0),
+                  ]
+                : null,
+          );
         case 'beenden':
           phone.endNavigation();
         case 'erkennung an':
@@ -289,7 +309,13 @@ class _PhoneSide {
           reason: '$where: das Handy sollte still sein',
         );
       } else if (msg != null) {
-        await _expectSent(where, msg, gleich);
+        await _expectSent(
+          where,
+          msg,
+          gleich,
+          repeated: s['wiederholt'] == true,
+          clearsBehind: s['raeumt'] == true,
+        );
         await pump(wait);
       } else {
         await pump(wait);
@@ -298,7 +324,14 @@ class _PhoneSide {
       // Die Uhr spricht: Ihre Handlung sieht das Handy nicht, nur die
       // Nachricht — und die nur, wenn sie ankommt.
       if (msg != null && s['verloren'] != true) {
-        phone.bridge.answer(_resolve(msg));
+        final incoming = _resolve(msg);
+        if (s['am_ende'] == true) {
+          final base = phone.sent.lastWhere(
+            (m) => m['t'] == 'r' && m['id'] == incoming['id'],
+          );
+          incoming['p'] = (base['am'] as List).last as int;
+        }
+        phone.bridge.answer(incoming);
       }
       for (var k = 0; k < 5; k++) {
         await pump();
@@ -335,8 +368,10 @@ class _PhoneSide {
   Future<void> _expectSent(
     String where,
     Map<String, Object> msg,
-    List<String> gleich,
-  ) async {
+    List<String> gleich, {
+    required bool repeated,
+    required bool clearsBehind,
+  }) async {
     final t = msg['t'];
     for (var waited = 0; ; waited += 100) {
       final sent = phone.sent;
@@ -353,9 +388,51 @@ class _PhoneSide {
         for (final key in gleich) {
           expect(m[key], msg[key], reason: '$where: `$t.$key`');
         }
+        if (t == 'r' && msg['w'] == 1) {
+          expect(
+            m,
+            isNot(contains('br')),
+            reason: '$where: Basis ohne Stummel',
+          );
+          final anchors = m['am'] as List<int>;
+          expect(anchors.length, m['np'], reason: '$where: Meter je Anker');
+          if (m['prev'] case final String id) {
+            final previous = sent.lastWhere(
+              (packet) => packet['t'] == 'r' && packet['id'] == id,
+            );
+            final oldAnchors = previous['am'] as List<int>;
+            expect(anchors.first, greaterThan(oldAnchors.first));
+            expect(anchors.first, lessThanOrEqualTo(oldAnchors.last));
+            expect(anchors.last, greaterThan(oldAnchors.last));
+            expect(m['len'], previous['len']);
+          }
+        }
+        if (clearsBehind) {
+          final previous = sent
+              .take(i)
+              .lastWhere(
+                (packet) => packet['t'] == 'f' && packet['id'] == m['id'],
+              );
+          expect(
+            m['drop'],
+            previous['z'],
+            reason: '$where: gefahrenes Detail freigeben',
+          );
+          expect(m['a'], greaterThanOrEqualTo(m['drop'] as int));
+        }
+        if (repeated) {
+          final windowPackets = sent
+              .sublist(cursor - 1, i + 1)
+              .where((packet) => ['r', 'f'].contains(packet['t']))
+              .toList();
+          expect(windowPackets, [
+            m,
+            m,
+          ], reason: '$where: nur dieses Stück wiederholen');
+        }
         _bind(m, msg);
         cursor = i + 1;
-        if (t == 'r') await _restOfRoute(where, m);
+        if (t == 'r' && !msg.containsKey('p')) await _restOfRoute(where, m);
         return;
       }
       if (waited >= 120000) {

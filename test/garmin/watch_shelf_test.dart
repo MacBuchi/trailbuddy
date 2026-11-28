@@ -112,15 +112,9 @@ void main() {
           RegExp(r'const SHELF_MAX = (\d+);').firstMatch(mc)?.group(1),
           '$kWatchShelfMax',
         );
-        expect(watchKnowsShelf(kWatchProtocol), isTrue);
+        expect(kWatchProtocol, 4);
       },
     );
-
-    test('nur mit demselben Protokoll (#671: keine Versionsweichen)', () {
-      expect(watchKnowsShelf(kWatchProtocol), isTrue);
-      expect(watchKnowsShelf(kWatchProtocol - 1), isFalse);
-      expect(watchKnowsShelf(null), isFalse);
-    });
 
     test('der Merker liest sich zurück, Unlesbares heißt leer', () {
       final r = _route(0.0005);
@@ -228,17 +222,6 @@ void main() {
         expect(shelfSent(), hasLength(r.parts().length));
       },
     );
-
-    test('eine Uhr-App mit anderem Protokoll bekommt nichts', () async {
-      final c = container();
-      final r = _route(0.0005);
-      await c.read(watchShelfProvider.notifier).put(_entry(r, 'A'), r);
-      bridge.answer(_hello(v: kWatchProtocol - 1));
-      await pumpEventQueue();
-      expect(shelfSent(), isEmpty);
-      expect(c.read(watchShelfProvider).failure, WatchShelfFailure.outdated);
-      expect(c.read(watchShelfProvider).jobs, hasLength(1));
-    });
 
     test(
       '637.1 handy: unklarer Öffnungsstatus, erneutes Hallo und verlorenes sh',

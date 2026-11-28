@@ -67,6 +67,8 @@ class NavTracker {
         route = r;
     }
 
+    function alongM() as Float { return _along; }
+
     //! [gpsHeading]/[compass] in Bogenmaß, null wenn unbekannt; [speed]
     //! in m/s. In Fahrt zählt der GPS-Kurs, im Stand der Kompass, ohne
     //! beides der letzte Kurs, sonst die Richtung der Linie.
@@ -85,9 +87,9 @@ class NavTracker {
         var ex = route.xs[n - 1] - x;
         var ey = route.ys[n - 1] - y;
         var nearEnd = Math.sqrt(ex * ex + ey * ey) <= ARRIVE_M;
-        _arrived = _arrived
-            || (off <= OFF_ROUTE_M && remaining <= ARRIVE_M)
-            || (nearEnd && (!route.isLoop || _along >= route.lengthM / 2));
+        _arrived = _arrived || (route.coverageEnd() >= route.lengthM
+            && ((off <= OFF_ROUTE_M && remaining <= ARRIVE_M)
+                || (nearEnd && (!route.isLoop || _along >= route.lengthM / 2))));
 
         _off = off;
         if (off <= ARM_M) {

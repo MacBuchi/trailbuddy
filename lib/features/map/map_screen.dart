@@ -1797,14 +1797,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           'map-watch-too-big',
           l.mapWatchTooBig,
         ),
-        WatchSyncPhase.failed when next.error == kWatchOutdatedWatch => (
-          'map-watch-outdated-watch',
-          l.mapWatchOutdatedWatch,
-        ),
-        WatchSyncPhase.failed when next.error == kWatchOutdatedPhone => (
-          'map-watch-outdated-phone',
-          l.mapWatchOutdatedPhone,
-        ),
         WatchSyncPhase.failed => ('map-watch-failed', l.mapWatchFailed),
         _ => (null, null),
       };

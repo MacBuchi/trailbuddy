@@ -227,6 +227,28 @@ class NavView extends WatchUi.View {
         _ovHeads = null;
     }
 
+    //! Geometrie derselben Fahrt aktualisieren und die Ansicht behalten.
+    function routeChanged(r as NavRoute) as Void {
+        var s = _state;
+        if (s != null) {
+            if (r != _route) {
+                var lat = _route.lat0 + s.y.toDouble() / NavRoute.K_LAT;
+                var lon = _route.lon0 + s.x.toDouble() / _route.kLon;
+                var p = r.toLocal(lat, lon);
+                s.x = p[0];
+                s.y = p[1];
+            }
+            var ahead = r.pointAt(s.alongM + NavTracker.REJOIN_AHEAD_M);
+            s.rejoinX = ahead[0];
+            s.rejoinY = ahead[1];
+        }
+        _route = r;
+        _ovX = null;
+        _ovY = null;
+        _ovHeads = null;
+        WatchUi.requestUpdate();
+    }
+
     //! Der Start wartet aufs Handy: Statt einer Route steht der Lader mit
     //! [text]; null beendet das Warten.
     function setWaiting(text as String?) as Void {

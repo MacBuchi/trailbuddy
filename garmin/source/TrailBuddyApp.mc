@@ -629,6 +629,10 @@ class TrailBuddyApp extends Application.AppBase {
             "ready" => c.route.isReady(), "id" => c.route.id, "ask" => c.pendingId != null && c.swapAt != 0,
             "closing" => c.closing, "q" => RideLog.queue().size(), "menu" => _benchMenu,
             "fx" => _fixLa == null ? 0 : (_fixLa as Array).size() - _fixI} as Dictionary;
+        m["np"] = c.route.size();
+        m["br"] = c.route.brAt.size();
+        m["k"] = c.route.lastRefinement;
+        m["p"] = Math.round(c.tracker.alongM()).toNumber();
         // Speicher (#510): jetzt, die Spitze seit dem Start, das Ganze.
         benchPeak();
         var st = System.getSystemStats();
@@ -649,9 +653,9 @@ class TrailBuddyApp extends Application.AppBase {
     //! Der Empfang im Vorführmodus: nächstes Stück, -1 ohne Empfang.
     (:demo) hidden var _demoRx as Number = -1;
     (:demo) hidden var _demoRound as Number = 0;
-    //! So viele Punkte je Stück (gerade, damit die Höhen-Paare aufgehen;
-    //! mit Höhen gut 750 Zahlen wie die 800 der App).
-    (:demo) static const DEMO_PART_POINTS = 500;
+    //! Gerade, damit die Höhen-Paare aufgehen. So bleibt Platz für
+    //! Höhen und Stummel neben der geladenen Route im Simulator.
+    (:demo) static const DEMO_PART_POINTS = 200;
 
     //! Der Simulator behält seinen Speicher zwischen Läufen: ohne diese
     //! Runde sähe das Szenario die Routen und Fahrten des letzten.

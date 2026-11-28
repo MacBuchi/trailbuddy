@@ -53,6 +53,7 @@ ACTIONS = {
     "Menü freie Fahrt": "menuFree",
     "Menü letzte Route": "menuLast",
     "Menü Ablage": "menuShelf0",
+    "Verbindung weg": "disconnect",
 }
 FIXES = re.compile(r"^fixe (\d+)-(\d+)$")
 
@@ -62,7 +63,7 @@ STATES = {"wartet", "route_kommt", "frei", "fragt", "nimmt_auf", "pause", "zu",
           "keine_fahrt", "fahrt_wartet", "bestwerte", "erkennt", "erkennt_nicht", "hinweis",
           "startmenue", "werte_handy", "werte_uhr"}
 # `ablage:<n>` (#515) nimmt eine Zahl.
-NUMBERED = ("route:", "ablage:")
+NUMBERED = ("route:", "ablage:", "punkte:", "stummel:", "stummel-ab:", "ziel:", "reichweite:", "weiter:")
 
 # Der Aufbau der Uhr (`gespraeche_form.uhr_aufbau`); `bad:$x` nimmt eine
 # Kennung.
@@ -113,6 +114,8 @@ def watch_steps(talk: dict) -> list[dict]:
             w["gleich"] = step["gleich"]
         if step.get("verloren"):
             w["verloren"] = True
+        if step.get("spaete_quittung"):
+            w["spaete_quittung"] = True
         if step.get("still"):
             w["still"] = True
         if step.get("nach_ms"):

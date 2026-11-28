@@ -38,6 +38,7 @@ import '../routing/nav_providers.dart'
 import '../routing/loop_plan_runner.dart' show loopPlanRunnerFactoryProvider;
 import '../routing/loop_planner.dart' show LoopPrefs;
 import '../routing/nav_sections.dart';
+import '../routing/route_progress.dart' show climbAfter;
 import '../routing/planning_graph.dart' show loadPlanningGraph;
 import '../routing/road_graph_loader.dart' show tilesAlong;
 import '../trails/terrain_heights.dart';
@@ -85,12 +86,6 @@ const _resumable = {'FAILURE_DURING_TRANSFER', 'FAILURE_TIMEOUT'};
 /// Der Fehler im Zustand, wenn die Uhr die Route auch mit halb so vielen
 /// Punkten nicht nehmen konnte (Speicher, Absturz).
 const kWatchTooBig = 'WATCH_TOO_BIG';
-
-/// Die Uhr-App spricht ein älteres Protokoll (oder keins): neu aufspielen.
-const kWatchOutdatedWatch = 'WATCH_OUTDATED';
-
-/// Die Uhr-App spricht ein neueres Protokoll: die App aktualisieren.
-const kWatchOutdatedPhone = 'PHONE_OUTDATED';
 
 /// So oft geht die Position des Handys an die Uhr, solange die Uhr kein
 /// eigenes GPS meldet (Betreiber 2026-11-05) …
@@ -274,9 +269,21 @@ class WatchSync extends Notifier<WatchSyncState> {
   /// Ein `hi`, das kam, während noch gerechnet wurde.
   ({String? id, String? bad})? _early;
 
-  /// Die Uhr-App spricht eine andere Fassung — dann geht nichts hin, bis
-  /// ein `hi` mit der passenden kommt.
-  WatchOutdated? _outdated;
+  WatchWindowPlan? _windowPlan;
+  WatchWindowBase? _base;
+  String? _previousBase;
+  double? _storedCutM;
+  final _detail = <int, WatchWindowDetail>{};
+  WatchWindowDetail? _pendingDetail;
+  Timer? _detailTimer;
+  int _detailRetries = 0;
+  int _sequence = 0;
+  int _droppedThrough = 0;
+  int? _freeBytes;
+  int _watchAlong = 0;
+  bool _preparingDetail = false;
+  bool _checkDetailSequence = false;
+  bool _detailBlocked = false;
 
   /// Die Uhr hat eigenes GPS ([kWatchHasGps]); bis dahin geht die Position
   /// des Handys im Takt [kWatchPositionEvery].
@@ -348,6 +355,7 @@ class WatchSync extends Notifier<WatchSyncState> {
       _reconnects?.cancel();
       _ackTimer?.cancel();
       _nudgeTimer?.cancel();
+      _detailTimer?.cancel();
       _positionTimer?.cancel();
       _detectTimer?.cancel();
       _buddiesTimer?.cancel();
@@ -411,7 +419,8 @@ class WatchSync extends Notifier<WatchSyncState> {
     if (points.length < 2) return;
     final ready = _prepared;
     if (ready != null && _sameLine(ready.line, points)) return;
-    _prepared = _Prepared(points, _heightsOf(points), _branchesOf(points));
+    loads++;
+    _prepared = _Prepared(points, WatchWindowPlan(points, NavSections.none));
   }
 
   void discardPrepared() => _prepared = null;
@@ -451,6 +460,11 @@ class WatchSync extends Notifier<WatchSyncState> {
     _gen++;
     _line = null;
     _route = null;
+    _windowPlan = null;
+    _base = null;
+    _previousBase = null;
+    _storedCutM = null;
+    _clearDetails();
     _inputs = null;
     _early = null;
     _prepared = null;
@@ -480,6 +494,11 @@ class WatchSync extends Notifier<WatchSyncState> {
     final gen = ++_gen;
     _line = points;
     _route = null;
+    _windowPlan = null;
+    _base = null;
+    _previousBase = null;
+    _storedCutM = null;
+    _clearDetails();
     _inputs = null;
     _shrunk = false;
     _shrunkTo = null;
@@ -498,24 +517,39 @@ class WatchSync extends Notifier<WatchSyncState> {
     final ready = _prepared;
     _prepared = null;
     final same = ready != null && _sameLine(ready.line, points);
-    final branchesSoon = (same ? ready.branches : _branchesOf(points)).timeout(
-      kWatchBranchesWait,
-      onTimeout: () => const <WatchBranch>[],
-    );
-    final heights = await (same ? ready.heights : _heightsOf(points)).timeout(
-      kWatchHeightsWait,
-      onTimeout: () => null,
-    );
-    final branches = await branchesSoon;
+    if (_freeLine) {
+      final branchesSoon = _branchesOf(
+        points,
+      ).timeout(kWatchBranchesWait, onTimeout: () => const <WatchBranch>[]);
+      final heights = await _heightsOf(
+        points,
+      ).timeout(kWatchHeightsWait, onTimeout: () => null);
+      final branches = await branchesSoon;
+      if (gen != _gen) return;
+      _inputs = (
+        points: points,
+        sections: sections,
+        heights: heights,
+        branches: branches,
+        name: name,
+      );
+    } else {
+      if (!same) loads++;
+      final nav = ref.read(navigationProvider);
+      final climb = climbAfter(nav?.climbDistM, nav?.climbEleM, 0);
+      final plan = same
+          ? ready.plan
+          : WatchWindowPlan(points, NavSections.none);
+      _windowPlan = plan.forRoute(
+        sections,
+        name: name,
+        climbM: climb?.round() ?? 0,
+        heightDistances: nav?.climbDistM,
+        heights: nav?.climbEleM,
+      );
+    }
     final open = await opening;
     if (gen != _gen) return;
-    _inputs = (
-      points: points,
-      sections: sections,
-      heights: heights,
-      branches: branches,
-      name: name,
-    );
     final route = _build();
     if (route == null) {
       state = const WatchSyncState(
@@ -533,11 +567,10 @@ class WatchSync extends Notifier<WatchSyncState> {
       );
       return;
     }
-    if (_outdated != null) return _failedOutdated();
     final early = _early;
     _early = null;
     if (early != null) {
-      return _onHello(early.id, early.bad, kWatchProtocol, null, null);
+      return _onHello(early.id, early.bad, null, null);
     }
     if (open == WatchOpen.prompted) {
       state = WatchSyncState(phase: WatchSyncPhase.prompted, routeId: route.id);
@@ -550,6 +583,14 @@ class WatchSync extends Notifier<WatchSyncState> {
   /// Die Route aus [_inputs] fürs Budget der Uhr (#671); nach einer
   /// Ablehnung das halbierte.
   WatchRoute? _build() {
+    final plan = _windowPlan;
+    if (plan != null) {
+      _base = plan.base(
+        fromM: _base?.alongM.first.toDouble() ?? 0,
+        maxPoints: _shrunkTo ?? _budget ?? kWatchBasePoints,
+      );
+      return _base?.route;
+    }
     final i = _inputs;
     if (i == null) return null;
     return watchRouteOf(
@@ -576,7 +617,6 @@ class WatchSync extends Notifier<WatchSyncState> {
         _again = false;
         final route = _route;
         if (route == null || !_follow) return;
-        if (_outdated != null) return _failedOutdated();
         _sendingId = route.id;
         try {
           await _pushOnce(route);
@@ -586,6 +626,7 @@ class WatchSync extends Notifier<WatchSyncState> {
       } while (_again);
     } finally {
       _pushing = false;
+      _fillWindow();
     }
   }
 
@@ -593,20 +634,24 @@ class WatchSync extends Notifier<WatchSyncState> {
   /// höchstens [kWatchAckWait].
   Future<void> _pushOnce(WatchRoute route) async {
     final gen = _gen;
-    final parts = route.parts();
+    final base = _base;
+    final loadedCutM = _previousBase == null ? route.cutM : _storedCutM;
+    final parts = base == null
+        ? route.parts()
+        : [base.part(previousId: _previousBase)];
     _nudgeTimer?.cancel();
     state = WatchSyncState(
       phase: WatchSyncPhase.sending,
       routeId: route.id,
       parts: parts.length,
-      cutM: route.cutM,
+      cutM: loadedCutM,
     );
     final bridge = ref.read(garminBridgeProvider);
-    // Erst die Ankündigung: Sie ist klein und gleich da, die Stücke
-    // brauchen je ~15 s — eine startende Uhr zeigt so den Lader statt der
-    // alten Route. Eine laufende übergeht sie. Das SDK sendet der Reihe
-    // nach (GarminBridge.kt).
-    unawaited(bridge.send([watchAnnounceOf(route.id, parts.length)]));
+    // Die navigierbare Basis ist bei Live-Routen die erste Nachricht.
+    // Mehrteilige Übertragungen kündigen ihre Stückzahl weiterhin an.
+    if (base == null) {
+      unawaited(bridge.send([watchAnnounceOf(route.id, parts.length)]));
+    }
     _sentIds.add(route.id);
     var result = await bridge.send(parts);
     // Mittendrin abgebrochen: die übrigen Stücke noch einmal, die Uhr hat
@@ -645,7 +690,7 @@ class WatchSync extends Notifier<WatchSyncState> {
       phase: WatchSyncPhase.sent,
       routeId: route.id,
       parts: parts.length,
-      cutM: route.cutM,
+      cutM: loadedCutM,
     );
     _ackTimer?.cancel();
     _ackTimer = Timer(kWatchAckWait, () {
@@ -654,7 +699,7 @@ class WatchSync extends Notifier<WatchSyncState> {
           phase: WatchSyncPhase.unconfirmed,
           routeId: route.id,
           parts: parts.length,
-          cutM: route.cutM,
+          cutM: loadedCutM,
         );
         _nudge(0);
       }
@@ -683,6 +728,16 @@ class WatchSync extends Notifier<WatchSyncState> {
       _heard = true;
       _sendBuddies();
     }
+    if (message is Map && message['id'] == _base?.route.id) {
+      if (message['t'] == kWatchDetailProgress) {
+        _windowProgress(message);
+        return;
+      }
+      if (message['t'] == kWatchDetailAck) {
+        _detailAcknowledged(message);
+        return;
+      }
+    }
     final cueAnswer = watchCueAnswerOf(message);
     if (cueAnswer != null) {
       final live = ref.read(airtimeLiveProvider);
@@ -702,7 +757,7 @@ class WatchSync extends Notifier<WatchSyncState> {
     }
     final hello = watchHelloOf(message);
     if (hello.hello) {
-      return _onHello(hello.id, hello.bad, hello.v, hello.budget, hello.totalB);
+      return _onHello(hello.id, hello.bad, hello.budget, hello.totalB);
     }
     // #501 (Konzept 2, was der Alarm auslöst): Weicht die Uhr ab, rechnet
     // das Handy die Linie ab ihrem Stand neu und schickt sie; die Uhr fragt
@@ -731,9 +786,9 @@ class WatchSync extends Notifier<WatchSyncState> {
     final error = watchErrorOf(message);
     if (error != null) {
       if (!_follow || error.id != _route?.id) return;
-      if (error.code == kWatchErrVersion) {
-        _outdated = watchOutdatedOf(error.v) ?? WatchOutdated.watch;
-        return _failedOutdated();
+      if (message is Map && message['k'] is int) {
+        _detailFailed(message['k'] as int, error.code);
+        return;
       }
       return watchErrorWantsSmaller(error.code)
           ? _shrink()
@@ -742,15 +797,18 @@ class WatchSync extends Notifier<WatchSyncState> {
     final id = watchStoredId(message);
     // Nur die Bestätigung der Route, die gerade auf die Uhr gehört.
     if (id == null || !_follow || id != _route?.id) return;
+    if (message is Map && _base != null) {
+      final free = message['m'], progress = message['p'];
+      if (free is int) _freeBytes = free;
+      if (progress is int) _watchAlong = math.max(progress, _watchAlong);
+    }
     _stored(id);
   }
 
-  /// Die Uhr-App meldet sich: Spricht sie eine andere Fassung, geht nichts
-  /// hin, und die Leiste nennt die veraltete Seite. Ihr Speicher setzt das
-  /// Budget (#671); änderte es sich, entsteht die Route neu. Hat sie die
-  /// Route schon, gilt sie als gespeichert; sonst geht die aktuelle. Eine
-  /// neu gestartete Uhr-App hat ihr GPS noch nicht.
-  void _onHello(String? id, String? bad, int? v, int? budget, int? totalB) {
+  /// Das Hallo meldet die gespeicherte Route und ihr Speicherbudget.
+  /// Läuft dieselbe Basis, gleichen wir den Detailstand ab. Eine frisch
+  /// gestartete Uhr-App hat ihr eigenes GPS noch nicht.
+  void _onHello(String? id, String? bad, int? budget, int? totalB) {
     if (budget != null) {
       final same = totalB == _watchTotal && _budget != null;
       _watchTotal = totalB;
@@ -773,16 +831,11 @@ class WatchSync extends Notifier<WatchSyncState> {
       return;
     }
     _watchRouteId = id;
-    _outdated = watchOutdatedOf(v);
     _gps = false;
-    if (_outdated != null) {
-      _early = null;
-      if (_route != null) _failedOutdated();
-      return;
-    }
-    // Das Budget kam erst jetzt (oder ist ein anderes): neu vereinfachen.
+    // Ein laufendes Fenster bleibt stabil, wenn die Uhr ihren Speicher
+    // nachmeldet. Eine neue Basis nutzt das neue Budget.
     final old = _route;
-    if (old != null && !_pushing) {
+    if (old != null && _base == null && !_pushing) {
       final fresh = _build();
       if (fresh != null && fresh.id != old.id) _route = fresh;
     }
@@ -798,6 +851,8 @@ class WatchSync extends Notifier<WatchSyncState> {
       return;
     }
     if (id == route.id) {
+      _checkDetailSequence = true;
+      _detailBlocked = false;
       unawaited(bridge.send([watchCurrentOf(id!)]));
       return _stored(id);
     }
@@ -807,6 +862,7 @@ class WatchSync extends Notifier<WatchSyncState> {
     // Sie geht gerade hinüber (das „hallo" kam auf das Nachfassen): nicht
     // noch einmal.
     if (_pushing && _sendingId == route.id) return;
+    _clearDetails();
     unawaited(_push());
   }
 
@@ -874,20 +930,17 @@ class WatchSync extends Notifier<WatchSyncState> {
   void _shrink() {
     final route = _route, inputs = _inputs;
     if (route == null) return;
-    if (_shrunk || inputs == null) return _failed(kWatchTooBig);
+    if (_shrunk || (inputs == null && _windowPlan == null)) {
+      return _failed(kWatchTooBig);
+    }
     _shrunk = true;
     _shrunkTo = math.max(2, route.pointCount ~/ 2);
+    _clearDetails();
     final smaller = _build();
     if (smaller == null || smaller.id == route.id) return _failed(kWatchTooBig);
     _route = smaller;
     unawaited(_push());
   }
-
-  void _failedOutdated() => _failed(
-    _outdated == WatchOutdated.phone
-        ? kWatchOutdatedPhone
-        : kWatchOutdatedWatch,
-  );
 
   void _failed(String error) {
     _ackTimer?.cancel();
@@ -908,13 +961,14 @@ class WatchSync extends Notifier<WatchSyncState> {
   }
 
   void _stored(String id) {
+    _storedCutM = _route?.cutM;
     _ackTimer?.cancel();
     _nudgeTimer?.cancel();
     state = WatchSyncState(
       phase: WatchSyncPhase.stored,
       routeId: id,
       parts: state.parts,
-      cutM: _route?.cutM,
+      cutM: _storedCutM,
     );
     // Die Bestwerte gehen erst jetzt: Vorher verwarf eine geschlossene
     // Uhr-App sie. Startete die Uhr-App neu, hat sie sie vergessen.
@@ -925,6 +979,222 @@ class WatchSync extends Notifier<WatchSyncState> {
     // Die Werte des Handys gleich, nicht erst mit dem nächsten Fix (#659).
     _navValuesAt = null;
     _sendNavValues();
+    _fillWindow();
+  }
+
+  void _clearDetails() {
+    _detailTimer?.cancel();
+    _detail.clear();
+    _pendingDetail = null;
+    _sequence = 0;
+    _droppedThrough = 0;
+    _freeBytes = null;
+    _watchAlong = 0;
+    _preparingDetail = false;
+    _checkDetailSequence = false;
+    _detailBlocked = false;
+  }
+
+  void _windowProgress(Map<dynamic, dynamic> message) {
+    final p = message['p'], free = message['m'], sequence = message['k'];
+    if (p is! int || free is! int || sequence is! int) return;
+    _watchAlong = math.max(p, _watchAlong);
+    _freeBytes = free;
+    final reconciling = _checkDetailSequence;
+    if (reconciling) {
+      _checkDetailSequence = false;
+      if (sequence < _sequence - 1) {
+        // Ein Neustart der Uhr behält die gespeicherte Basis.
+        _detailTimer?.cancel();
+        _pendingDetail = null;
+        _detail.clear();
+        _droppedThrough = 0;
+        _sequence = sequence + 1;
+      } else if (sequence >= _sequence && _pendingDetail == null) {
+        _sequence = sequence + 1;
+      }
+    }
+    if (_pendingDetail != null && sequence == _sequence) {
+      _detailAcknowledged({'k': sequence, 'm': free});
+    } else if (reconciling &&
+        _pendingDetail != null &&
+        _detailRetries > kWatchResumes) {
+      _detailRetries = 0;
+      unawaited(_sendDetail());
+    }
+    _detailBlocked = false;
+    _fillWindow();
+  }
+
+  void _detailAcknowledged(Map<dynamic, dynamic> message) {
+    final pending = _pendingDetail;
+    if (pending == null || message['k'] != _sequence) return;
+    final free = message['m'];
+    if (free is! int) return;
+    _detailTimer?.cancel();
+    _freeBytes = free;
+    final drop = pending.message['drop']! as int;
+    _droppedThrough = drop;
+    _detail.removeWhere((_, span) => span.end <= drop);
+    final start = pending.message['a']! as int;
+    if (start < pending.end) _detail[start] = pending;
+    _pendingDetail = null;
+    _sequence++;
+    _fillWindow();
+  }
+
+  void _detailFailed(int sequence, String error) {
+    final pending = _pendingDetail;
+    if (pending == null || sequence != _sequence) return;
+    _detailTimer?.cancel();
+    _pendingDetail = null;
+    // Auf einen frischen Speicherstand warten. Die bestätigte Basis bleibt
+    // auch dann nutzbar, wenn ein Detail endgültig ausfällt.
+    _detailBlocked = true;
+    if (error == kWatchErrMemory) {
+      final drop = pending.message['drop']! as int;
+      final freed = _detail.values.any((span) => span.end <= drop);
+      if (freed) _sendDrop(drop);
+    }
+  }
+
+  void _sendDrop(int drop) {
+    final id = _base?.route.id;
+    if (id == null) return;
+    _pendingDetail = WatchWindowDetail(
+      {
+        't': kWatchDetail,
+        'id': id,
+        'k': _sequence,
+        'a': drop,
+        'z': drop,
+        'drop': drop,
+        'pts': <int>[],
+        'am': <int>[],
+      },
+      drop,
+      0,
+    );
+    _detailRetries = 0;
+    unawaited(_sendDetail());
+  }
+
+  Future<void> _sendDetail() async {
+    final pending = _pendingDetail;
+    if (pending == null) return;
+    final bridge = ref.read(garminBridgeProvider);
+    await bridge.send([pending.message]);
+    if (!identical(pending, _pendingDetail)) return;
+    _detailTimer?.cancel();
+    _detailTimer = Timer(kWatchAckWait, () {
+      if (!identical(pending, _pendingDetail)) return;
+      if (_detailRetries++ < kWatchResumes) {
+        unawaited(_sendDetail());
+      } else {
+        // Die Uhr kann das Stück auch angenommen haben, als ihr ACK verloren
+        // ging. Dieselbe Laufnummer darf erst nach ihrem Stand weitergehen.
+        _detailBlocked = true;
+      }
+    });
+  }
+
+  void _fillWindow() {
+    final plan = _windowPlan, base = _base, free = _freeBytes;
+    if (plan == null ||
+        base == null ||
+        free == null ||
+        _pushing ||
+        _pendingDetail != null ||
+        _preparingDetail ||
+        _detailBlocked ||
+        state.phase != WatchSyncPhase.stored) {
+      return;
+    }
+    final along = base.alongM;
+    final cut = base.route.cutM;
+    if (cut != null && along.last - _watchAlong <= kWatchWindowAheadM) {
+      final next = plan.base(
+        fromM: math
+            .max(along.first + 1, _watchAlong - kWatchWindowBehindM)
+            .toDouble(),
+        maxPoints: _budget ?? kWatchBasePoints,
+      );
+      if (next != null && next.alongM.last > along.last) {
+        _previousBase = base.route.id;
+        _base = next;
+        _route = next.route;
+        _clearDetails();
+        unawaited(_push());
+        return;
+      }
+    }
+    var drop = _droppedThrough;
+    for (final span in _detail.values) {
+      if (along[span.end] <= _watchAlong - kWatchWindowBehindM) {
+        drop = math.max(drop, span.end);
+      }
+    }
+    for (var start = 0; start + 1 < along.length;) {
+      final end = plan.detailEnd(base, start);
+      if (along[start] >= _watchAlong + kWatchWindowAheadM) break;
+      if (along[end] > _watchAlong && !_detail.containsKey(start)) {
+        unawaited(_prepareDetail(plan, base, start, end, drop));
+        return;
+      }
+      start = end;
+    }
+    if (drop > _droppedThrough) _sendDrop(drop);
+  }
+
+  Future<void> _prepareDetail(
+    WatchWindowPlan plan,
+    WatchWindowBase base,
+    int start,
+    int end,
+    int drop,
+  ) async {
+    _preparingDetail = true;
+    final gen = _gen;
+    final branches = await _branchesOf(
+      plan.detailLine(base, start, end),
+    ).timeout(kWatchBranchesWait, onTimeout: () => const <WatchBranch>[]);
+    if (gen != _gen || !identical(_base, base)) return;
+    _preparingDetail = false;
+    if (_pendingDetail != null) return;
+    final free = _freeBytes ?? 0;
+    // Die Uhr baut den verfeinerten Abschnitt neben der laufenden Linie.
+    // Bei knappem Speicher zuerst die abgefahrenen Details freigeben.
+    final retained = _detail.values.where((span) => span.end > drop);
+    final occupied = retained.fold(
+      base.route.pointCount * kWatchPointBytes,
+      (int bytes, span) => bytes + span.extraBytes,
+    );
+    final coarsePoints = end - start + 1;
+    final residentLimit = (_budget ?? kWatchDefaultPoints) * kWatchPointBytes;
+    // Konservativ: aktive Kopie, Eingabedaten und atomarer Neuaufbau zählen
+    // gleichzeitig, auch wenn ein Stück gerade alte Details wegräumt.
+    final scratch =
+        7000 + occupied * 24 ~/ kWatchPointBytes + 20 * coarsePoints;
+    final available = math.min(
+      residentLimit - occupied,
+      (free - scratch) * kWatchPointBytes ~/ 48,
+    );
+    final pending = plan.detail(
+      base,
+      start: start,
+      sequence: _sequence,
+      drop: drop,
+      end: end,
+      branches: branches,
+      maxExtraBytes: available,
+    );
+    if (pending == null) {
+      if (drop > _droppedThrough) _sendDrop(drop);
+      return;
+    }
+    _pendingDetail = pending;
+    _detailRetries = 0;
+    unawaited(_sendDetail());
   }
 
   /// Erkennt das Handy gerade? Der jüngste Takt
@@ -1143,9 +1413,8 @@ final watchSyncProvider = NotifierProvider<WatchSync, WatchSyncState>(
 );
 
 class _Prepared {
-  _Prepared(this.line, this.heights, this.branches);
+  _Prepared(this.line, this.plan);
 
   final List<LatLng> line;
-  final Future<ElevationProfile?> heights;
-  final Future<List<WatchBranch>> branches;
+  final WatchWindowPlan plan;
 }

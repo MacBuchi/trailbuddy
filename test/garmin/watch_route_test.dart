@@ -337,6 +337,28 @@ void main() {
       expect(route.pointCount, lessThanOrEqualTo(400));
     });
 
+    test('673.8 die Ablage reicht bis zum Ziel', () {
+      final line = [
+        for (var i = 0; i <= 400; i++)
+          LatLng(i * 0.0001, i.isEven ? 0 : 0.0006),
+      ];
+      const budget = 100;
+      final live = WatchWindowPlan(
+        line,
+        NavSections.none,
+      ).base(maxPoints: budget)!;
+      expect(live.route.cutM, isNotNull);
+      final saved = watchRouteOf(
+        line,
+        NavSections.none,
+        maxPoints: budget,
+        allowCut: false,
+      )!;
+      expect(saved.cutM, isNull);
+      expect(saved.pointCount, lessThanOrEqualTo(budget));
+      expect(saved.lengthM, closeTo(live.route.lengthM, 1));
+    });
+
     test('über 25 m Abweichung: abgeschnitten, wo es noch passt', () {
       // 5000 Zacken à 11 m: Mit 100 Punkten bliebe nur eine Gerade durch
       // alle Zacken — die Uhr sagte überall „abseits".
@@ -583,23 +605,11 @@ void main() {
       ));
       expect(watchHelloOf({'t': 'hi', 'v': 2}).rides, isEmpty);
       expect(watchHelloOf({'t': 'hi'}).v, isNull);
-      // Welche Seite ist veraltet (#449)?
-      expect(watchOutdatedOf(kWatchProtocol), isNull);
-      expect(watchOutdatedOf(kWatchProtocol - 1), WatchOutdated.watch);
-      expect(watchOutdatedOf(null), WatchOutdated.watch);
-      expect(watchOutdatedOf(kWatchProtocol + 1), WatchOutdated.phone);
       expect(watchHelloOf({'t': 'ok', 'id': 'ab12'}).hello, isFalse);
       expect(watchErrorOf({'t': 'x', 'id': 'ab12', 'c': 'mem'}), (
         id: 'ab12',
         code: kWatchErrMemory,
-        v: null,
       ));
-      expect(watchErrorOf({'t': 'x', 'id': 'ab12', 'c': 'ver', 'v': 3}), (
-        id: 'ab12',
-        code: kWatchErrVersion,
-        v: 3,
-      ));
-      expect(watchErrorWantsSmaller(kWatchErrVersion), isFalse);
       expect(watchErrorOf({'t': 'x', 'id': 'ab12'}), isNull);
       expect(watchErrorWantsSmaller(kWatchErrCrash), isTrue);
       expect(watchErrorWantsSmaller(kWatchErrBad), isFalse);
@@ -612,7 +622,6 @@ void main() {
         kWatchErrStorage,
         kWatchErrCrash,
         kWatchErrBad,
-        kWatchErrVersion,
       ]) {
         expect(phoneRoute, contains('fail("$code")'));
       }

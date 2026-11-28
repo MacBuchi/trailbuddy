@@ -201,9 +201,9 @@ Trails der Route und die Stummel der Abzweigungen.
 Dasselbe, was der Navigationsmodus navigiert (9.1): ein Planer-Ergebnis,
 eine geplante oder eine eigene Fahrt. Beim Start der Navigation in der
 App steht, wenn eine Uhr verbunden ist, ein Schalter „Auf der Uhr
-zeigen" (Vorgabe an). Dann schickt die App die Route einmal; die Uhr
-legt sie in ihren eigenen Speicher und navigiert **ab da selbst** — mit
-eigenem GPS, ohne Handy, ohne Netz (A8). Das Handy darf in der Tasche
+zeigen" (Vorgabe an). Mit dem ersten groben Abschnitt navigiert die Uhr
+**selbst**. Das Handy ergänzt die Detailstücke unterwegs. Die Uhr fährt mit
+eigenem GPS weiter, auch ohne Handy und Netz (A8). Das Handy darf in der Tasche
 bleiben, schlafen oder die Verbindung verlieren.
 
 Was die Nachricht trägt:
@@ -219,9 +219,37 @@ Was die Nachricht trägt:
 - Kopf: Protokollversion, Länge, Höhenmeter, eine Kennung der Route.
 
 Die Form steht in `garmin/source/PhoneRoute.mc` und `NavRoute.mc`
-(Protokoll 3, Schlüssel `v`, `id`, `np`, `o`, `e0`, `sec`, `nm`, `len`,
+(Protokoll 4, Schlüssel `v`, `id`, `np`, `o`, `e0`, `sec`, `nm`, `len`,
 `hm`, `pts`, `ele`, `br`); die Testroute liest sie aus der Ressource,
 `tool/garmin_route.py` schreibt sie.
+
+**Protokoll 4 – Übertragung während der Navigation (#673)**
+
+Die erste Nachricht der Live-Übertragung enthält die grobe Linie mit
+ihren Ankern. Sie braucht keine separate Ankündigung. Die Uhr
+kann ihr sofort folgen. Die Länge im Kopf reicht bis zum tatsächlichen Ziel.
+Bei sehr langen Routen deckt die Basis zunächst einen Teil der Strecke ab.
+Die Leiste auf dem Handy nennt die Entfernung, bis zu der die Uhr ohne
+Verbindung navigieren kann. Unterwegs schließt die nächste grobe Strecke
+an die vorige an.
+
+Ein Detailstück ersetzt die Linie zwischen zwei Grobankern. Es enthält
+die Kurven und die abgehenden Wege dieses Abschnitts. Beim Räumen hinter
+dem Fahrer erscheint dort wieder die grobe Linie. Grob- und Detailpunkte
+tragen Meter entlang der ursprünglichen Route. So bleibt der Stand an
+einer Kreuzung derselbe, wenn sich die Punktzahl unter dem Fahrer ändert.
+Die Sprungregel aus #664 gilt weiterhin. Ohne Verbindung bleibt die
+zuletzt geladene Linie nutzbar (A8).
+
+Das Handy hält je Übertragung ein Stück offen. Die Uhr bestätigt seine
+Nummer und meldet ihren freien Speicher. Auf dem Draht trägt die Basis
+`r` das Kennzeichen `w: 1` und die Anker-Meter in `am`. Details
+(`f`) nennen die Basis-ID, Laufnummer `k`, Ankergrenzen `a` und `z` und
+mit `drop` die Grenze zum Räumen. Die Uhr meldet die Übernahme mit `fa`
+und ihren Stand auf der Route mit `fp`. Fehlt die Bestätigung,
+wiederholt das Handy dieses Stück. Eine doppelte Zustellung darf die
+Geometrie nur einmal ändern. Für die Ablage wird die vollständige Route
+bis zum Ziel auf das Budget vereinfacht.
 
 **Protokoll 3** (#659, #664, #671, #672; Betreiber 2026-11-28: „keine
 Rücksicht auf ältere Stände" — die Uhr-App ist eine Entwickler-App,
@@ -240,7 +268,7 @@ Robustheit, sparsam mit Speicher, ohne an Funktionen zu sparen.
   größte Abweichung zuerst) bis zum Budget, nie genauer als 5 m; Kreuzungen
   der Stummel, Wendepunkte der Höhe, Anfang und Ende bleiben. Statt
   Visvalingam, weil es genau die Größe begrenzt, nach der die Uhr
-  „abseits" sagt. Bliebe mehr als **25 m** Abweichung (die Uhr sagt bei
+  „abseits" sagt. In Protokoll 3 galt: Bliebe mehr als **25 m** Abweichung (die Uhr sagt bei
   30 m „abseits", dem GPS blieben 5 m), geht nur die längste
   Anfangsstrecke, die passt; Leiste und Ablage sagen „Nur die ersten … km
   passen auf die Uhr". Die Stücke tragen höchstens **400 Zahlen** (vorher
@@ -279,8 +307,7 @@ Punkte, `o`, `e0`, `sec`) steht im ersten Stück und zählt in dessen
 Grenze mit. Erster Test am Gerät (fēnix 5 über Garmin Connect,
 2026-11-05): eine Route „Zum Trailkopf" in 2 Stücken, beide bestätigt,
 die Uhr zeigte sie. Eine Uhr-App mit Protokoll 1 nimmt Protokoll 2 nicht
-und umgekehrt — beide Seiten kommen aus demselben Stand. **Das Handy
-prüft die Fassung** (seit 0.154.0): Weicht `v` im „hallo" ab (oder
+und umgekehrt — beide Seiten kommen aus demselben Stand. **Historischer Empfangsschutz** (0.154.0 bis 0.208.0): Weicht `v` im „hallo" ab (oder
 fehlt), geht nichts hin, und die Leiste nennt die veraltete Seite —
 „Die Uhr-App ist veraltet …" bei einer kleineren, „TrailBuddy auf dem
 Handy ist älter …" bei einer größeren Fassung. Erst ein „hallo" mit der
@@ -351,11 +378,13 @@ Fahrten), einmal „habe GPS" mit ihrem ersten Fix, START/PAUSE/WEITER
 (2a), der Stand, wenn sie aus dem Blickfeld fährt (unten), und die
 eigene Fahrt. Kein Takt, keine Position im Lauf sonst.
 
-**Der Umkreis hat Vorrang, die Linie kommt in Teilen (#500, Betreiber
+**Der Umkreis hat Vorrang, die Linie kommt in Teilen (ursprünglicher Entwurf #500, Betreiber
 2026-11-09):** Die Uhr hat rund 124 KB, die volle Linie nimmt schon bis
 2000 Punkte (Messung 8.1, ~70 KB); im Simulator 2026-11-09 standen 1000
 Punkte mit Ring und Seiten bei 94–99 KB. Deshalb gilt: **erst der
-Umkreis, dann die Linie.** Die Linie geht nicht mehr als Ganzes hin,
+Umkreis, dann die Linie.** Die spätere Entscheidung #673 legt für die
+Navigation die Reihenfolge fest: zuerst die grobe Linie, dann die
+Detailstücke samt Abzweigungen. Das Umgebungsnetz folgt separat in #522. Die Linie geht nicht mehr als Ganzes hin,
 sondern **stückweise um den Fortschritt** — das Handy kennt sie ganz und
 schickt die nächsten Stücke, wenn die Uhr ans Ende des Geladenen kommt.
 **Nur mit verbundenem Handy** (2026-11-11, Feldszenario F2 in
@@ -493,9 +522,9 @@ nur, solange sie läuft; nur das `{t: "ok", id}` der Uhr zählt als
 angekommen (beantwortet 8.2). Deshalb:
 
 - **Beim Start der Navigation** mit „Auf der Uhr zeigen" ruft das Handy
-  `openApplication` (`GarminBridge.kt`, Methode `open`), zugleich mit
-  dem Rechnen von Höhen und Stummeln. Läuft die Uhr-App, gehen die
-  Stücke; sonst fragt die Uhr „TrailBuddy öffnen?", und die Leiste sagt
+  `openApplication` (`GarminBridge.kt`, Methode `open`). Läuft die
+  Uhr-App, geht die erste Basis direkt hin. Die Abzweigungen rechnet das
+  Handy für die Detailstücke entlang des Fensters. Sonst fragt die Uhr „TrailBuddy öffnen?", und die Leiste sagt
   „Auf der Uhr TrailBuddy öffnen". Fehlt die App, sagt sie das, und
   nichts geht hin.
 - **Die Uhr-App meldet sich beim Start** mit `{t: "hi", v, id}` — `id`
@@ -1313,6 +1342,26 @@ Ein Lauf, gut 3 min mit gebautem Treiber (2026-11-11, grün):
 `chain --break` lässt die Uhr nie `ok` senden und ist grün, wenn die
 Kette bei Runde 1 rot wird. Die Schritte hängen als Prüfweg `kette` an
 den Fällen 527.1–527.7 und darüber an F1–F4 (`docs/watch_cases.json`).
+Für #673 prüft der Treiber die erste navigierbare Basis mit genau einem
+Routenstück. Er misst die Zeit bis zur Quittung und fragt getrennt davon
+die aktive Linie ab. Während der Aufzeichnung prüft er den Fenstertausch
+mit Abzweigungen und protokolliert Punktzahl und Speicherverbrauch.
+
+fēnix 5 mit Uhr-App 1.12.0 (2026-11-28, 123,8 KiB gesamt):
+
+| Schritt | Messung |
+|---|---:|
+| Speicher frei beim Hallo | 27,5 KiB |
+| Berechnetes Budget mit 21 KiB Reserve | 320 Punkte |
+| Erste grobe Basis bis zur Quittung | 1,21 s |
+| Zwei 320-Punkte-Routen mit laufender Aufnahme, Spitze | 109,2 KiB |
+| Aktive Fenster nach dem Tausch | 84 / 85 Punkte, je 4 Abzweigungen |
+| Erste Route mit 900 Punkten und Aufnahme | 117,4 KiB belegt |
+| Wechsel auf eine zweite Route mit 900 Punkten | Speicherschranke (`x mem`) |
+
+Die Zeit misst Emulator und Simulator über die echte Companion-Brücke.
+Die Laufzeit über Garmin Connect am Gerät steht in Abschnitt 8.2.
+
 Zwei Fallen des Prüfstands selbst, beide behoben: Alle Fixe in einem
 Ereignis brachen den Watchdog (am Gerät kommt einer je Ereignis), und
 der Simulator behält den Speicher der Uhr — eine Fahrt aus einem
