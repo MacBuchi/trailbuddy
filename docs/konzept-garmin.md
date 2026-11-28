@@ -1355,6 +1355,7 @@ fēnix 5 mit Uhr-App 1.12.0 (2026-11-28, 123,8 KiB gesamt):
 | Berechnetes Budget mit 21 KiB Reserve | 320 Punkte |
 | Erste grobe Basis bis zur Quittung | 1,21 s |
 | Zwei 320-Punkte-Routen mit laufender Aufnahme, Spitze | 109,2 KiB |
+| Zwei 500-Punkte-Routen mit laufender Aufnahme, Spitze | 114,4 KiB |
 | Aktive Fenster nach dem Tausch | 84 / 85 Punkte, je 4 Abzweigungen |
 | Erste Route mit 900 Punkten und Aufnahme | 117,4 KiB belegt |
 | Wechsel auf eine zweite Route mit 900 Punkten | Speicherschranke (`x mem`) |

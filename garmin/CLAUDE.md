@@ -286,7 +286,12 @@ Abbiegehinweise.
   27,5 KiB frei. Der Wechsel zweier Routen mit 900 Punkten stieß an
   die Speicherschranke. Mit 21 KiB Reserve sind es im Kettenstand
   320 Punkte. Mit Aufzeichnung und Wechsel lag die gemessene Spitze
-  bei 109,2 von 123,8 KiB (Konzept 12.3).
+  bei 109,2 von 123,8 KiB (Konzept 12.3). Auch 500 Punkte ohne
+  Speicherangabe gehen samt Wechsel (Spitze 114,4 KiB). Der
+  größere Protokoll-4-Vorführbau ist mit 1000 Punkten im fēnix-5-Heap
+  abgestürzt. `--demo` und `--run` erzeugen
+  standardmäßig 300 Punkte. Die eingecheckte 1000-Punkte-Ressource
+  prüft weiter den Decoder im Unit-Test.
 - **Die Werte des Handys** (#659, `nv`, `WatchCore.phoneValues`): je Fix
   und je `nv` gerechnet, nicht je Bild; `NavView.phoneVals` ist null oder
   `[k, o, d, c, r, g]` und nur gesetzt, wenn `o`/`k` zu `sectionAt`/
