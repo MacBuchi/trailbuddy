@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## The watch opens the planned route directly
+
+*Version 0.209.1 (watch app 1.12.1), 2026-11-29*
+
+When you confirm that TrailBuddy should open on the watch, it waits for the planned route. Once the route is loaded, the watch can show the phone’s position until it gets a GPS fix of its own.
+
 ## Start navigating on the watch after the first transfer
 
 *Version 0.209.0 (watch app 1.12.0), 2026-11-28*

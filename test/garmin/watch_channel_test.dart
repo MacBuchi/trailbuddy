@@ -4,7 +4,10 @@
 // Befund aus `docs/konzept-garmin.md` 8 nach; `docs/watch_cases.json` nennt
 // ihn unter 509.2–509.6. Die Uhr-App ist hier die einfache am Kanal: Sie
 // sagt `ok`, sobald eine Route ganz angekommen ist (`autoStore`).
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trailbuddy/features/garmin/garmin_bridge.dart' show WatchOpen;
 import 'package:latlong2/latlong.dart';
 import 'package:trailbuddy/features/garmin/watch_branches.dart'
     show WatchBranch;
@@ -81,6 +84,84 @@ class _Bench {
 }
 
 void main() {
+  testWidgets(
+    '673.9 nach Bestätigung kommt die Ankündigung vor der Startfrist',
+    (tester) async {
+      final b = _Bench(tester, appOpen: false);
+      b.bridge.openResult = WatchOpen.prompted;
+      await b.phone.open();
+      b.phone.navigate();
+      await tester.pump();
+      expect(b.sync.phase, WatchSyncPhase.prompted);
+      expect(b.bridge.delivered, isEmpty);
+
+      // START auf der Frage von Garmin Connect, mit einer älteren Route im
+      // Speicher der Uhr. Das kleine Hallo braucht über den Funk 3,5 Sekunden.
+      final started = b.now;
+      b.channel.appOpen = true;
+      b.bridge.fromWatch({
+        't': 'hi',
+        'id': '00000000',
+        'v': kWatchProtocol,
+        'm': 40000,
+        'tm': 126784,
+        'lp': 0,
+      });
+      await b.run(const Duration(seconds: 8));
+      expect(b.bridge.deliveredTypes, ['n']);
+      expect(
+        b.bridge.delivered.single.at.difference(started),
+        lessThan(const Duration(seconds: 8)),
+      );
+      expect(b.bridge.delivered.single.msg, containsPair('np', 1));
+      expect(
+        await b.until(() => b.sync.phase == WatchSyncPhase.stored),
+        isTrue,
+      );
+      expect(b.partsDelivered(b.sync.routeId!), [0]);
+      expect(
+        await b.until(() => b.bridge.deliveredTypes.contains('p')),
+        isTrue,
+      );
+      await b.close();
+    },
+  );
+
+  testWidgets('673.10 frühes ok löst den Handy-Fix sofort aus', (tester) async {
+    final b = _Bench(tester);
+    final gate = Completer<void>();
+    b.bridge
+      ..channel = null
+      ..sendGate = gate
+      ..autoStore = false;
+    await b.phone.open();
+    b.phone.navigate();
+    await tester.pump();
+    final part = b.bridge.routeParts.single;
+    expect(part['t'], 'r');
+
+    // Die Uhr ist fertig, während das SDK seinen Sendeaufruf noch hält.
+    b.bridge.answer({'t': 'ok', 'id': part['id']});
+    await tester.pump();
+    final fix = phoneM(0, 100);
+    try {
+      expect(b.sync.phase, WatchSyncPhase.stored);
+      expect(
+        b.bridge.sent.expand((batch) => batch).where((m) => m['t'] == 'p'),
+        [
+          {
+            't': 'p',
+            'la': (fix.latitude * 1e5).round(),
+            'lo': (fix.longitude * 1e5).round(),
+          },
+        ],
+      );
+    } finally {
+      gate.complete();
+      await b.close();
+    }
+  });
+
   testWidgets('8.2 die geschlossene App schluckt die Route, nur ok zählt', (
     tester,
   ) async {

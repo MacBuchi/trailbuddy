@@ -307,6 +307,10 @@ Abbiegehinweise.
   Menü), der Bench-Bau meldet `menu: "start"`, `_k` `free`/`last`/`s<k>`
   wählt. Ein „schick" während des Wartens geht mit dem Menü (`_uploadLater`).
   Ring Art 12. Tests: `TestCore.loaded` wählt `:last` und leert `menus`.
+  Nach „TrailBuddy öffnen“ beantwortet das Handy das „hallo“ zuerst
+  mit `n`. Eine späte Antwort mit `k` schließt das Menü und lädt die
+  passende gespeicherte Route. Den vorhandenen Handy-Fix reiht das
+  Handy ab der Quittung ein, auch wenn der SDK-Aufruf noch läuft.
 - **Der Start wartet aufs Handy** (`wait` in `WatchCore`, Betreiber
   2026-11-06): Mit verbundenem Handy lädt `initialize` NICHT die
   gespeicherte Route, sondern einen Platzhalter, und die Ansicht zeigt

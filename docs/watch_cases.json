@@ -790,6 +790,21 @@
       "id": "673.8",
       "erwartung": "Eine abgelegte Route reicht bis zum Ziel, auch wenn die Vereinfachung die Genauigkeit der Live-Basis unterschreitet.",
       "handy": "673.8 die Ablage reicht bis zum Ziel"
+    },
+    {
+      "id": "673.9",
+      "erwartung": "Wird die Uhr-App auf die Frage des Handys hin geöffnet, bekommt sie vor der Startfrist die Ankündigung und lädt anschließend die neue Basis.",
+      "handy": "673.9 nach Bestätigung kommt die Ankündigung vor der Startfrist"
+    },
+    {
+      "id": "673.10",
+      "erwartung": "Bestätigt die Uhr die Basis noch vor dem Ende des SDK-Aufrufs, erhält sie sofort den vorhandenen Fix des Handys.",
+      "handy": "673.10 frühes ok löst den Handy-Fix sofort aus"
+    },
+    {
+      "id": "673.11",
+      "erwartung": "Die Antwort mit der bereits passenden Route schließt auch nach Ablauf der Frist das Startmenü und erlaubt Handy-GPS.",
+      "uhr": "coreCurrentClosesExpiredStartMenu"
     }
   ],
   "gespraeche": [
@@ -803,10 +818,11 @@
         {"von": "handy", "msg": {"t": "nn"}, "dann": {"uhr": "startmenue"}},
         {"von": "handy", "tu": "navigation", "msg": {"t": "r", "id": "$a", "w": 1}, "dann": {"handy": "gesendet"}},
         {"von": "uhr", "msg": {"t": "ok", "id": "$a"}, "nach_ms": 500, "dann": {"handy": "gespeichert", "uhr": "route:$a"}},
-        {"von": "handy", "msg": {"t": "b", "jn": 1, "ja": 600}, "dann": {"uhr": "bestwerte"}},
         {"von": "handy", "msg": {"t": "p", "la": 4750090, "lo": 1150000}},
+        {"von": "handy", "msg": {"t": "b", "jn": 1, "ja": 600}, "dann": {"uhr": "bestwerte"}},
         {"von": "uhr", "tu": "neustart", "msg": {"t": "hi", "v": 4, "m": 40000, "tm": 126784, "lp": 0, "ver": "1.3.0", "id": "$a"}, "dann": {"uhr": "wartet"}},
         {"von": "handy", "msg": {"t": "k", "id": "$a"}, "nach_ms": 500, "dann": {"uhr": "route:$a", "handy": "gespeichert"}},
+        {"von": "handy", "msg": {"t": "p", "la": 4750090, "lo": 1150000}},
         {"von": "handy", "tu": "beenden", "msg": {"t": "e", "id": "$a"}, "dann": {"handy": "nav_aus", "uhr": "zu"}}
       ]
     },
@@ -1443,7 +1459,10 @@
             "508.5",
             "527.1",
             "527.2",
-            "673.1"
+            "673.1",
+            "673.9",
+            "673.10",
+            "673.11"
           ],
           "geraet": "Tischabnahme: Route, ok (Messung 8.2)"
         },

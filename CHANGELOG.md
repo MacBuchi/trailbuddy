@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Die Uhr öffnet die geplante Route direkt
+
+*Version 0.209.1 (Uhr-App 1.12.1), 2026-11-29*
+
+Bestätigst du auf der Uhr „TrailBuddy öffnen“, wartet sie auf die geplante Route. Sobald sie die Route geladen hat, kann sie die Position vom Handy anzeigen, bis sie eigenen GPS-Empfang hat.
+
 ## Die Uhr kann nach dem ersten Stück navigieren
 
 *Version 0.209.0 (Uhr-App 1.12.0), 2026-11-28*

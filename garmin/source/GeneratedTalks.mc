@@ -14,10 +14,11 @@ function talk_hallo_neue_route(logger as Logger) as Boolean {
         {"von" => "handy", "msg" => {"t" => "nn"}, "dann" => ["startmenue"]},
         {"von" => "handy", "msg" => {"t" => "r", "id" => "$a", "w" => 1}},
         {"von" => "uhr", "msg" => {"t" => "ok", "id" => "$a"}, "nach_ms" => 500, "dann" => ["route:$a"]},
-        {"von" => "handy", "msg" => {"t" => "b", "jn" => 1, "ja" => 600}, "dann" => ["bestwerte"]},
         {"von" => "handy", "msg" => {"t" => "p", "la" => 4750090, "lo" => 1150000}},
+        {"von" => "handy", "msg" => {"t" => "b", "jn" => 1, "ja" => 600}, "dann" => ["bestwerte"]},
         {"von" => "uhr", "tu" => "restart", "msg" => {"t" => "hi", "v" => 4, "m" => 40000, "tm" => 126784, "lp" => 0, "ver" => "1.3.0", "id" => "$a"}, "dann" => ["wartet"]},
         {"von" => "handy", "msg" => {"t" => "k", "id" => "$a"}, "nach_ms" => 500, "dann" => ["route:$a"]},
+        {"von" => "handy", "msg" => {"t" => "p", "la" => 4750090, "lo" => 1150000}},
         {"von" => "handy", "msg" => {"t" => "e", "id" => "$a"}, "dann" => ["zu"]}
     ] as Array<Dictionary>);
 }

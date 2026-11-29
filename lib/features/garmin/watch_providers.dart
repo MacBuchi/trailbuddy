@@ -724,10 +724,15 @@ class WatchSync extends Notifier<WatchSyncState> {
   }
 
   void _onAnswer(Object? message) {
-    if (message is Map && !_heard) {
-      _heard = true;
-      _sendBuddies();
+    final firstMessage = message is Map && !_heard;
+    if (firstMessage) _heard = true;
+    if (message is Map && message['t'] == kWatchHello) {
+      final hello = watchHelloOf(message);
+      _onHello(hello.id, hello.bad, hello.budget, hello.totalB);
+      if (firstMessage) _sendBuddies();
+      return;
     }
+    if (firstMessage) _sendBuddies();
     if (message is Map && message['id'] == _base?.route.id) {
       if (message['t'] == kWatchDetailProgress) {
         _windowProgress(message);
@@ -754,10 +759,6 @@ class WatchSync extends Notifier<WatchSyncState> {
         }
       }
       return;
-    }
-    final hello = watchHelloOf(message);
-    if (hello.hello) {
-      return _onHello(hello.id, hello.bad, hello.budget, hello.totalB);
     }
     // #501 (Konzept 2, was der Alarm auslöst): Weicht die Uhr ab, rechnet
     // das Handy die Linie ab ihrem Stand neu und schickt sie; die Uhr fragt
@@ -855,6 +856,11 @@ class WatchSync extends Notifier<WatchSyncState> {
       _detailBlocked = false;
       unawaited(bridge.send([watchCurrentOf(id!)]));
       return _stored(id);
+    }
+    if (_base != null && state.phase == WatchSyncPhase.prompted) {
+      // Die Uhr wurde gerade auf unsere Frage geöffnet. Die Basis kann
+      // länger als die 8-s-Startfrist brauchen, die kleine Antwort nicht.
+      unawaited(bridge.send([watchAnnounceOf(route.id, 1)]));
     }
     // Die Uhr-App stürzte mit dieser Route zweimal ab und hat sie
     // verworfen: Noch einmal dieselbe hieße noch ein Absturz.
@@ -970,12 +976,12 @@ class WatchSync extends Notifier<WatchSyncState> {
       parts: state.parts,
       cutM: _storedCutM,
     );
+    _startPositions();
     // Die Bestwerte gehen erst jetzt: Vorher verwarf eine geschlossene
     // Uhr-App sie. Startete die Uhr-App neu, hat sie sie vergessen.
     _bests = true;
     _lastBests = null;
     _sendBests();
-    _startPositions();
     // Die Werte des Handys gleich, nicht erst mit dem nächsten Fix (#659).
     _navValuesAt = null;
     _sendNavValues();
@@ -1357,12 +1363,13 @@ class WatchSync extends Notifier<WatchSyncState> {
 
   /// Die Position des Handys an die Uhr, gleich und dann alle
   /// [kWatchPositionEvery], bis die Uhr eigenes GPS meldet, die
-  /// Navigation endet oder [kWatchPositionFor] um ist. Läuft der Takt
-  /// schon, bleibt er.
+  /// Navigation endet oder [kWatchPositionFor] um ist. Nach einem Neustart
+  /// der Uhr bekommt sie gleich einen Fix, auch wenn der Takt schon läuft.
   void _startPositions() {
-    if (_gps || _positionTimer != null) return;
-    _positionTicks = 0;
+    if (_gps) return;
     _sendPosition();
+    if (_positionTimer != null) return;
+    _positionTicks = 0;
     _positionTimer = Timer.periodic(kWatchPositionEvery, (_) {
       _positionTicks++;
       if (_positionTicks * kWatchPositionEvery.inSeconds >=
@@ -1375,7 +1382,9 @@ class WatchSync extends Notifier<WatchSyncState> {
   }
 
   void _sendPosition() {
-    if (!_follow || _gps || _pushing || state.phase != WatchSyncPhase.stored) {
+    // Die Bestätigung der Uhr zählt, auch wenn das SDK den Sendeaufruf
+    // zur Basis noch nicht abgeschlossen hat. Die Brücke reiht den Fix ein.
+    if (!_follow || _gps || state.phase != WatchSyncPhase.stored) {
       return;
     }
     final p = ref.read(navigationProvider)?.state?.position;

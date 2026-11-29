@@ -1310,12 +1310,13 @@ void main() {
     expect(watch.routeParts.where((m) => m['p'] == 0), hasLength(1));
     expect(
       [for (final b in watch.sent.sublist(batches)) b.single['t']],
-      ['q', 'k', 'nv'],
-      reason: 'nur die Frage, „deine ist aktuell" und die Werte (#659)',
+      ['q', 'k', 'p', 'nv'],
+      reason:
+          'die gespeicherte Basis bleibt und die Uhr erhält sofort den Handy-Fix',
     );
     // Die startende Uhr wartet auf eine Antwort (Betreiber 2026-11-06): Sie
     // zeigt dann gleich ihre gespeicherte.
-    expect(watch.sent[watch.sent.length - 2], [
+    expect(watch.sent[batches + 1], [
       {'t': 'k', 'id': id},
     ]);
     // Eine andere Kennung: Die aktuelle Basis geht sofort als ein Stück.
