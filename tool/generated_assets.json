@@ -63,7 +63,7 @@
       "regenerate": "python3 tool/brand_icons.py (braucht rsvg-convert aus librsvg)"
     },
     "garmin/source/GeneratedTalks.mc": {
-      "sha256": "885c56a7bf4a76c86d0ea2035377d279ef96dc232fe4bfbf8a6238ed1ae36264",
+      "sha256": "f619ab79551d000f5ab2a1d43c6437dc0b3d121d858b8626767ad64839021036",
       "regenerate": "python3 tool/watch_talks.py (aus docs/watch_cases.json, `gespraeche`)",
       "checks": {
         "watch_talks_fixpoint": "tool/watch_talks.py"

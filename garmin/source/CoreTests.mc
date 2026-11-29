@@ -458,6 +458,34 @@ function coreStartMenuChoices(logger as Logger) as Boolean {
     return true;
 }
 
+//! Eine spätere Antwort über die bereits gespeicherte passende Route
+//! schließt das Startmenü und der Handy-Fix gilt bis zum eigenen GPS.
+(:test)
+function coreCurrentClosesExpiredStartMenu(logger as Logger) as Boolean {
+    var h = new FakeHost();
+    TestCore.done();
+    var msgs = TestRoutes.parts(TestRoutes.v2("aktuell", false, [0, 100, 300, 0, 300, 0], null, null, null), 2);
+    for (var i = 0; i < msgs.size(); i++) { PhoneRoute.take(msgs[i]); }
+    h.link = true;
+    var c = new WatchCore(h);
+    c.start();
+    TestCore.run(c, h, WatchCore.ANSWER_MS + 500);
+    Test.assert(h.lastMenu() == :start && c.wait == WatchCore.WAIT_MENU);
+    c.handle({"t" => "k", "id" => "aktuell"});
+    TestCore.run(c, h, 500);
+    Test.assert(h.lastMenu() == :close && c.wait == 0 && c.route.isReady());
+    Test.assert("aktuell".equals(c.route.id));
+    c.handle({"t" => "p", "la" => 400, "lo" => 100});
+    Test.assert(c.tracker.alongM() > 400.0 && h.last("g") == null);
+    TestCore.fix(c, h, 10);
+    var own = c.tracker.alongM();
+    Test.assert(own > 500.0 && h.last("g") != null);
+    c.handle({"t" => "p", "la" => 200, "lo" => 100});
+    Test.assertEqual(c.tracker.alongM(), own);
+    TestCore.done();
+    return true;
+}
+
 //! 513.1: START heißt bei der Frage ja (#513, E2) — die neue Linie kommt
 //! gleich, nicht erst nach der Frist, und START beginnt dabei KEINE
 //! Aufzeichnung.

@@ -989,7 +989,8 @@ class WatchCore {
         } else if ("k".equals(t)) {
             EventLog.delivered();
             // … oder die gespeicherte ist aktuell.
-            if (wait == WAIT_ANSWER || wait == WAIT_ROUTE) {
+            if (wait != 0) {
+                if (wait == WAIT_MENU) { _host.menu(:close); }
                 endWait();
                 loadStored();
             } else if (!closing && !free && wait == 0) {

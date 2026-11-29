@@ -225,8 +225,11 @@ Die Form steht in `garmin/source/PhoneRoute.mc` und `NavRoute.mc`
 
 **Protokoll 4 – Übertragung während der Navigation (#673)**
 
-Die erste Nachricht der Live-Übertragung enthält die grobe Linie mit
-ihren Ankern. Sie braucht keine separate Ankündigung. Die Uhr
+Bei laufender Uhr-App enthält die erste Nachricht der Live-Übertragung
+die grobe Linie mit ihren Ankern. Öffnet der Fahrer TrailBuddy auf die
+Frage des Handys hin, beantwortet das Handy das „hallo“ zuerst mit der
+kurzen Ankündigung. So wartet die Uhr auf die Basis, auch wenn deren
+Übertragung länger als die Startfrist dauert. Die Uhr
 kann ihr sofort folgen. Die Länge im Kopf reicht bis zum tatsächlichen Ziel.
 Bei sehr langen Routen deckt die Basis zunächst einen Teil der Strecke ab.
 Die Leiste auf dem Handy nennt die Entfernung, bis zu der die Uhr ohne
