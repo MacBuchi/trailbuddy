@@ -910,6 +910,26 @@ oben“ können in eine andere Teildatei zeigen — der Index sagt, in welche.
     übernommen, folgte die Navigation auf Länderzoom. Darunter gilt
     wieder `kNavZoom`. Der Fake übernimmt jede Bewegung sofort — der
     Flow-Test stellt die hängende Kamera deshalb von Hand.
+  - **Die Drehung gleitet, die Position springt** (#676, seit 0.214.0,
+    `_follow`/`_onGlide` in `MapScreen`, pur `turnDeg`, `glideBearing`,
+    `settledBearing` in `route_progress.dart`): Jeder Fix setzt die
+    Kamera sofort auf die neue Position beim ALTEN Kurs, dann dreht ein
+    `Ticker` Bild für Bild über `kNavGlide` (0,8 s) auf den neuen —
+    `followCenter` wird je Bild mit der Zwischenrichtung gerechnet, so
+    bleibt der Punkt genau auf seinem Platz. Die Position mitgleiten zu
+    lassen hieße, den Positionspunkt (ein Marker am Fix) gegen die Karte
+    springen zu sehen. **Nicht `animateCamera` von MapLibre**: Das ist
+    auf Android ein `flyTo` mit Anfahren und Abbremsen (ruckt je
+    Sekunde), und der Abbruch durch den nächsten Fix WIRFT („Map camera
+    movement cancelled") — jeder Fix wäre ein Fehlerbericht gewesen.
+    Unter `kNavBearingDeadbandDeg` (4°) dreht nichts. **Ein Finger auf der
+    Karte hält die Kamera an** (`Listener` um die `MapView`, zählt nur):
+    Ohne das setzte das Gleiten den Zoom Bild für Bild zurück, und zwei
+    Finger kämen nie zum Zoomen. Im Flow-Test ist die Fake-Karte so klein
+    wie ihr Inhalt und liegt unter der Anfahrt-Karte — der Test ruft
+    `onPointerDown` am `Listener` direkt. Gegenproben 2026-12-15 (je rot):
+    ohne Gleiten, ohne Totzone, ohne Fingerwächter in `_follow` (Mitte
+    wandert) und in `_onGlide` (Drehung läuft weiter), ohne kürzesten Weg.
   - **Höhenmeter, die noch kommen**, aus dem Geländemodell entlang der
     Linie (`TerrainHeights.profile`, beim Start einmal gelesen,
     `climbAfter` mit derselben Hysterese wie das Ergebnis); fehlt eine

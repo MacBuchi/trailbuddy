@@ -278,4 +278,21 @@ void main() {
       );
     },
   );
+
+  group('the map turns over the shorter way (#676)', () {
+    test('across north: 350° to 10° is +20°, not -340°', () {
+      expect(turnDeg(350, 10), closeTo(20, 1e-9));
+      expect(turnDeg(10, 350), closeTo(-20, 1e-9));
+      expect(glideBearing(350, 10, 0.5), closeTo(0, 1e-9));
+      expect(glideBearing(10, 350, 0.25), closeTo(5, 1e-9));
+      expect(glideBearing(350, 10, 2), closeTo(10, 1e-9));
+    });
+
+    test('small changes stay inside the dead band', () {
+      expect(settledBearing(null, 82), 82);
+      expect(settledBearing(80, 82), 80);
+      expect(settledBearing(358, 1), 358);
+      expect(settledBearing(80, 80 + kNavBearingDeadbandDeg), 84);
+    });
+  });
 }

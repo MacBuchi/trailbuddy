@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Die Navigation dreht sich flüssig mit
+
+*Version 0.214.0, 2026-12-15*
+
+In der Navigation steht die Karte jetzt eine Stufe näher: Du siehst rund einen halben Kilometer statt einen ganzen, und der Trail vor dir ist kein Strich mehr. Biegst du ab, dreht sich die Karte in einer knappen Sekunde weich auf die neue Richtung, statt bei jeder Ortung zu springen. Kleine Schwankungen des GPS auf gerader Strecke lassen sie ruhig stehen. Solange du die Karte mit den Fingern bewegst oder zoomst, hält sie still.
+
 ## Neue Bausteine unter der Haube
 
 *Version 0.213.1, 2026-12-15*
