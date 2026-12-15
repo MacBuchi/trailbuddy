@@ -622,6 +622,16 @@ oben“ können in eine andere Teildatei zeigen — der Index sagt, in welche.
     `lib/` danach (Ausnahmen: andere Hosts, mit Grund in der Liste).
     Kein `runWithClient`: Flutter garantiert die Zone von Rückrufen
     nicht, die Zählung wäre still lückenhaft.
+  - **Eine Range-Anfrage mit 200 fragt der Client neu** (seit 0.209.2,
+    `kHostRangeRetries` = 2): Der Host beantwortete am 2026-12-15 die
+    ERSTE Anfrage an ein kaltes Archiv teils mit 200 und dem ganzen
+    Archiv, jede weitere mit 206; `pmtiles` wirft dann „Unexpected status
+    code: 200" (W47: „Höhen online nachladen", „Online-Karte öffnen").
+    Der Körper wird nicht gelesen (abbestellt), jede Wiederholung zählt.
+    MapLibre auf Android liest die Basiskarte nativ und wiederholt NICHT —
+    die Ursache gehört auf die Seite von Cloudflare/R2. Dieselbe Regel in
+    `tool/map_tiles.py` (`RANGE_RETRIES`) und den Proben von
+    `map-data.yml`, `way-data.yml`, `height-data.yml` (mit Warnung).
   - **Die Archive teilen EINEN Client, der nie schließt**:
     `PmTilesArchive.fromUri(client:)` schließt einen übergebenen Client
     nicht, einer je Archiv bliebe offen liegen (`HttpAt` mit

@@ -100,17 +100,46 @@ class HostRequestCounter {
   }
 }
 
-/// Ein Client, der jede Anfrage zählt und an [inner] weitergibt.
+/// Wie oft eine Range-Anfrage, die der Host mit 200 statt 206 beantwortet,
+/// höchstens noch einmal gestellt wird (Befund 2026-12-15: die ERSTE
+/// Anfrage an ein kaltes Archiv kommt teils als 200 mit dem ganzen Archiv,
+/// jede weitere als 206 — `map-data.yml` scheiterte daran am 2026-12-01,
+/// die Wochenberichte zeigten „Unexpected status code: 200").
+const kHostRangeRetries = 2;
+
+/// Ein Client, der jede Anfrage zählt und an [inner] weitergibt. Eine
+/// Range-Anfrage, die als 200 zurückkommt, bricht er ab (der Körper wäre
+/// das ganze Archiv) und stellt sie bis zu [kHostRangeRetries]-mal neu.
 class HostCountingClient extends http.BaseClient {
   HostCountingClient(this._inner);
 
   final http.Client _inner;
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    HostRequestCounter.instance.record(request.url);
-    return _inner.send(request);
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final range = request.headers.keys.any((k) => k.toLowerCase() == 'range');
+    var attempt = request;
+    for (var retries = 0; ; retries++) {
+      HostRequestCounter.instance.record(attempt.url);
+      final response = await _inner.send(attempt);
+      if (!range ||
+          response.statusCode != 200 ||
+          retries >= kHostRangeRetries ||
+          request is! http.Request) {
+        return response;
+      }
+      // Den Körper nicht lesen: abbestellen schließt die Verbindung.
+      await response.stream.listen(null).cancel();
+      attempt = _copy(request);
+    }
   }
+
+  static http.Request _copy(http.Request r) => http.Request(r.method, r.url)
+    ..headers.addAll(r.headers)
+    ..followRedirects = r.followRedirects
+    ..maxRedirects = r.maxRedirects
+    ..persistentConnection = r.persistentConnection
+    ..bodyBytes = r.bodyBytes;
 
   @override
   void close() => _inner.close();

@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Karte und Höhen laden zuverlässiger
+
+*Version 0.209.2, 2026-12-15*
+
+Der Kartenserver beantwortet die erste Anfrage an eine Kartendatei manchmal falsch. Die App fragt dann einfach noch einmal, statt mit „Höhen online nachladen“ oder einer leeren Karte im Browser aufzugeben. Und wenn das Einschalten der Benachrichtigungen an einer kurzen Zeitüberschreitung des Servers hängt, versucht es die App einmal von selbst.
+
 ## Die Uhr öffnet die geplante Route direkt
 
 *Version 0.209.1 (Uhr-App 1.12.1), 2026-11-29*
