@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trailbuddy/core/settings.dart';
 import 'package:trailbuddy/data/providers.dart';
 import 'package:trailbuddy/features/garmin/garmin_bridge.dart';
+import 'package:trailbuddy/features/garmin/new_watch_rides.dart';
 import 'package:trailbuddy/features/garmin/watch_providers.dart';
 import 'package:trailbuddy/features/garmin/watch_ride.dart';
 import 'package:trailbuddy/features/garmin/watch_ride_inbox.dart';
@@ -342,6 +343,9 @@ void main() {
         expect(ride.profile, isNotNull);
         expect(bridge.rideAnswers, [watchRideAckOf('1700000000')]);
         expect(container.read(watchRideInboxProvider), 1);
+        // Neu bis zum Neustart (#677).
+        expect(container.read(newWatchRidesProvider).isNew(ride), isTrue);
+        expect(container.read(newWatchRidesProvider).unseen, 1);
         // Dieselbe Fahrt noch einmal (das Quittieren ging verloren): kein
         // zweiter Eintrag, aber wieder quittiert.
         bridge.answer(rideMessage('1700000000', 0, 1, chunks));
@@ -350,6 +354,7 @@ void main() {
         expect(store.rides.length, 1);
         expect(bridge.rideAnswers.length, 2);
         expect(container.read(watchRideInboxProvider), 1);
+        expect(container.read(newWatchRidesProvider).unseen, 1);
       },
     );
 

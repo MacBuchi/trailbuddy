@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Neue Fahrten von der Uhr fallen auf
+
+*Version 0.213.0, 2026-12-15*
+
+Kommt eine Fahrt von der Uhr aufs Handy, zeigt eine Zahl am Reiter „Profil“ und an „Meine Fahrten“ das an, wie bei einer Nachricht eines Buddys. Die Fahrt selbst trägt einen grünen Punkt, bis die App neu startet.
+
 ## Die Uhr zeigt, wohin es geht
 
 *Version 0.212.0 (Uhr-App 1.13.0), 2026-12-15*

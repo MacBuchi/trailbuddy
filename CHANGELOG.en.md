@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## New rides from the watch stand out
+
+*Version 0.213.0, 2026-12-15*
+
+When a ride arrives from the watch, a number on the “Profile” tab and on “My rides” shows it, just like a message from a buddy. The ride itself carries a green dot until the app restarts.
+
 ## The watch shows which way to go
 
 *Version 0.212.0 (watch app 1.13.0), 2026-12-15*

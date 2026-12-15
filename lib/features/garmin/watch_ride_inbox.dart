@@ -27,6 +27,7 @@ import '../rides/ride_providers.dart'
     show rideProvider, ridesProvider, RideStartResult, WatchRideSave;
 import '../rides/ride_track.dart' show RideMark;
 import 'garmin_bridge.dart';
+import 'new_watch_rides.dart';
 import 'watch_event_store.dart';
 import 'watch_events.dart';
 import 'watch_ride.dart';
@@ -177,7 +178,10 @@ class WatchRideInbox extends Notifier<int> {
     debugPrint('TB-GARMIN w: ${points.length} Punkte, $result');
     if (result == WatchRideSave.failed) return;
     await bridge.send([watchRideAckOf(id)]);
-    if (result == WatchRideSave.saved) state = state + 1;
+    if (result == WatchRideSave.saved) {
+      ref.read(newWatchRidesProvider.notifier).add(points.first.at);
+      state = state + 1;
+    }
   }
 }
 

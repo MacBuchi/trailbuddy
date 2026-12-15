@@ -621,6 +621,7 @@
   "ridesAbout": "about {duration}",
   "ridesFromGpx": "From GPX: {name}",
   "ridesFromWatch": "From the watch",
+  "ridesNewFromWatch": "New from the watch",
   "watchRideSaved": "Ride from the watch saved",
   "watchRideShow": "Show",
   "ridesFileFallback": "File",
