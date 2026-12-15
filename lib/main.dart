@@ -38,7 +38,12 @@ Future<void> main() async {
   //
   // Im Web nur, wenn die App NICHT von der eigenen Maschine kommt
   // ([reportsFromHost]) — sonst schreiben Testläufe in die echte Tabelle.
-  if (!kIsWeb || reportsFromHost(Uri.base.host)) {
+  // Ein Integrationstest bringt seine eigene Binding mit
+  // ([reportsFromBinding]) und meldet ebenso wenig.
+  final reportsHere =
+      reportsFromBinding(WidgetsBinding.instance) &&
+      (!kIsWeb || reportsFromHost(Uri.base.host));
+  if (reportsHere) {
     setErrorSink((context, error, stackTrace) {
       reports.report(context, error, stackTrace).catchError((Object _) {});
     });
@@ -49,7 +54,7 @@ Future<void> main() async {
   // Ohne await und ohne Wirkung auf den Start; auf Web und Android < 11
   // liefert die Historie nichts. Dieselbe Bedingung wie der Sink oben —
   // ein Testlauf von der eigenen Maschine schreibt nichts.
-  if (!kIsWeb || reportsFromHost(Uri.base.host)) {
+  if (reportsHere) {
     unawaited(
       ExitReporter(
         exits: ExitInfoRepository(),

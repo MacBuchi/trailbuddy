@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## Map and heights load more reliably
+
+*Version 0.209.2, 2026-12-15*
+
+The map server sometimes answers the first request for a map file the wrong way. The app now simply asks again instead of giving up on heights or showing an empty map in the browser. And if switching on notifications hits a brief server timeout, the app retries once by itself.
+
 ## The watch opens the planned route directly
 
 *Version 0.209.1 (watch app 1.12.1), 2026-11-29*

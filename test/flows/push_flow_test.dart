@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trailbuddy/core/push_messaging.dart';
 import 'package:trailbuddy/core/router.dart';
+import 'package:trailbuddy/features/profile/push_providers.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:trailbuddy/features/trails/trail_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -167,6 +169,36 @@ void main() {
       isNull,
       reason: 'ein Token ohne Zeile in push_devices wäre eine Lüge',
     );
+    await drainSnackbars(tester);
+  });
+
+  testWidgets('Ein 504 beim Eintragen wird einmal wiederholt (#682)', (
+    tester,
+  ) async {
+    final settings = FakeSettings();
+    final push = FakePushRepository(backend)
+      ..failNextRegister = const PostgrestException(
+        message: '',
+        code: '504',
+        details: 'Gateway Timeout',
+      );
+    await pumpApp(
+      tester,
+      backend,
+      trails: trails,
+      settings: settings,
+      push: push,
+    );
+    await scrollToSwitch(tester);
+    final tile = find.widgetWithText(SwitchListTile, 'Benachrichtigungen');
+    await tester.tap(tile);
+    await settle(tester);
+    await tester.pump(kPushRegisterRetryDelay);
+    await settle(tester);
+    expect(push.registerCalls, 2);
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+    expect(settings.pushToken, isNotNull);
+    expect(backend.pushDevices, isNotEmpty);
     await drainSnackbars(tester);
   });
 

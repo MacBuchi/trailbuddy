@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:executor_lib/executor_lib.dart' show CancellationException;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart'
+    show WidgetsBinding, WidgetsFlutterBinding;
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -37,6 +39,16 @@ bool reportsFromHost(String host) => !const {
   '[::1]',
   '0.0.0.0',
 }.contains(host.toLowerCase());
+
+/// Ob ein Lauf mit dieser [binding] in die ECHTE Tabelle melden darf.
+///
+/// Nur die gewöhnliche App (`WidgetsFlutterBinding`). Ein Integrationstest
+/// (`integration_test/`) startet `main()` auf Gerät oder Simulator gegen
+/// das Live-Projekt, mit seiner eigenen Binding — seine Fehlschläge
+/// (`TestFailure`) und die Assertions eines Debug-Builds standen in W48
+/// (#648) 27-mal im Wochenbericht, alle aus dem iOS-Simulator.
+bool reportsFromBinding(WidgetsBinding binding) =>
+    binding.runtimeType == WidgetsFlutterBinding;
 
 /// Zentrales, bewusst minimales Logging: gefangene Fehler landen mit
 /// Stacktrace im Log (dart:developer → adb logcat / DevTools), statt

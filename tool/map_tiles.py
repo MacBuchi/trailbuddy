@@ -115,6 +115,12 @@ class HttpSource:
 
     ATTEMPTS = 5
     BACKOFF = 2.0
+    # tiles.mcbuchi.de answered the FIRST Range request on a cold archive
+    # with 200 and the whole file, every later one with 206 (measured
+    # 2026-12-15; the publish run of 2026-12-01 failed on it). A 200 is
+    # asked again this often, without reading its body, before it counts
+    # as a host that ignores Range.
+    RANGE_RETRIES = 2
 
     def __init__(self, url):
         self.name = url
@@ -135,11 +141,15 @@ class HttpSource:
                 "User-Agent": "trailbuddy-map-tiles/1.0",
             },
         )
-        for attempt in range(self.ATTEMPTS):
+        range_misses = 0
+        for attempt in range(self.ATTEMPTS + self.RANGE_RETRIES):
             try:
                 with urllib.request.urlopen(request, timeout=120) as response:
                     status = response.status
                     data = response.read() if status == 206 else b""
+                if status == 200 and range_misses < self.RANGE_RETRIES:
+                    range_misses += 1
+                    continue
                 break
             except urllib.error.HTTPError as error:
                 # A 4xx is an answer, not a hiccup: asking again gets the
@@ -155,8 +165,8 @@ class HttpSource:
                     raise
             time.sleep(self.BACKOFF * (2 ** attempt))
         if status != 206:
-            # Outside the retry: a server that ignores Range ignores it
-            # every time.
+            # A server that ignores Range ignores it every time: after
+            # RANGE_RETRIES the 200 is final.
             raise IOError(
                 f"{self.url}: Range request answered {status}, "
                 "not 206 — this host cannot serve partial reads, and "
@@ -1755,6 +1765,15 @@ def _test_http_source_insists_on_range():
     class Ignoring(Handler):
         honour_range = False
 
+    class ColdFirst(Handler):
+        """Ignores Range on the first request only, like the host did."""
+        seen = 0
+
+        def do_GET(self):  # noqa: N802 - named by the base class
+            type(self).seen += 1
+            self.honour_range = type(self).seen > 1
+            super().do_GET()
+
     def serve(handler):
         server = http.server.HTTPServer(("127.0.0.1", 0), handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -1769,6 +1788,14 @@ def _test_http_source_insists_on_range():
         assert archive.tile_bytes(entry) == b"tile 2/1/1"
         assert archive.source.bytes_read < len(payload), \
             "a Range read must not pull the whole archive"
+    finally:
+        server.shutdown()
+
+    server, url = serve(ColdFirst)
+    try:
+        archive = Archive(HttpSource(url))
+        assert archive.header.max_zoom == 2, \
+            "a single 200 on a cold archive must be asked again"
     finally:
         server.shutdown()
 

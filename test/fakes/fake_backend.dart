@@ -1039,8 +1039,12 @@ class FakePushRepository implements PushRepository {
 
   Object? failNextRegister;
 
+  /// Wie oft eingetragen werden sollte, auch die gescheiterten Versuche.
+  int registerCalls = 0;
+
   @override
   Future<void> register(String token, {required String locale}) async {
+    registerCalls++;
     final error = failNextRegister;
     if (error != null) {
       failNextRegister = null;

@@ -434,8 +434,21 @@ jobs:
         run: |
           set -euo pipefail
           url="$PUBLIC_BASE/$file"
-          headers=$(curl -sSL -D - -o /dev/null -r 0-15 --max-time 60 \
-                      -H "Origin: https://macbuchi.github.io" "$url" | tr -d '\r' | tr 'A-Z' 'a-z')
+          # The host answered the FIRST Range request on a cold archive
+          # with 200 and the whole file, later ones with 206 (2026-12-15).
+          # Cap the body so a 200 never pulls the archive, ask up to twice
+          # more, and say so: the app retries the same way in Dart, but
+          # MapLibre on Android reads the base map natively and does not.
+          probe() {
+            curl -sSL -D - -o /dev/null -r 0-15 --max-time 60 --max-filesize 1048576 \
+              -H "Origin: https://macbuchi.github.io" "$1" 2>/dev/null | tr -d '\r' | tr 'A-Z' 'a-z' || true
+          }
+          headers=$(probe "$url")
+          for retry in 1 2; do
+            echo "$headers" | grep -q '^http/[0-9.]* 200' || break
+            echo "::warning::$url: a Range request answered 200 (the whole file) — asking again ($retry). Native MapLibre on Android does not retry: fix the host side."
+            headers=$(probe "$url")
+          done
           echo "$headers"
           # A Cloudflare bot challenge is a ZONE setting (Bot Fight Mode,
           # Security Level, a WAF rule), not a bucket or CORS problem — and

@@ -19,6 +19,10 @@ import '../../core/settings.dart';
 import '../../data/providers.dart';
 import '../../l10n/l10n.dart';
 
+/// Wie lange das Eintragen nach einem 504 wartet, bevor es noch einmal
+/// fragt.
+const kPushRegisterRetryDelay = Duration(seconds: 2);
+
 /// Bekommt dieses Gerät Benachrichtigungen?
 ///
 /// Die Wahrheit steht in `push_devices`; gemerkt wird lokal nur das
@@ -68,8 +72,19 @@ class PushEnabledNotifier extends Notifier<bool> {
       return ref.read(noConnectivityProvider) ? l.pushOffline : l.pushFailed;
     }
     final locale = pushLocaleOf(Locale(l.localeName));
+    final repo = ref.read(pushRepositoryProvider);
     try {
-      await ref.read(pushRepositoryProvider).register(token, locale: locale);
+      try {
+        await repo.register(token, locale: locale);
+      } catch (e) {
+        // Ein 504 des Gateways ist ein Moment, kein Zustand (#682: zwei
+        // Fehlschläge in W49, je ein Upsert einer Zeile). Einmal nach
+        // [kPushRegisterRetryDelay] noch einmal, bevor der Schalter
+        // zurückspringt.
+        if (!looksLikeGatewayTimeout(e)) rethrow;
+        await Future<void>.delayed(kPushRegisterRetryDelay);
+        await repo.register(token, locale: locale);
+      }
     } catch (e, stackTrace) {
       logError('Push-Gerät eintragen', e, stackTrace);
       state = false;

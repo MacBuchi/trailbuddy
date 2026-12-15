@@ -67,6 +67,44 @@ void main() {
     expect(counter.counts, isEmpty);
   });
 
+  group('Range-Anfrage mit 200 statt 206', () {
+    final url = Uri.parse('$kMapTilesBase/heights-20261001.pmtiles');
+
+    Future<int> statusAfter(List<int> answers, {bool range = true}) async {
+      var i = 0;
+      final client = HostCountingClient(
+        MockClient((req) async {
+          final status = answers[i++];
+          return http.Response('x' * (status == 206 ? 16 : 64), status);
+        }),
+      );
+      final request = http.Request('GET', url);
+      if (range) request.headers['Range'] = 'bytes=0-15';
+      final response = await client.send(request);
+      return response.statusCode * 10 + i;
+    }
+
+    test('wird neu gestellt, bis der Host 206 sagt', () async {
+      // Status * 10 + Zahl der Anfragen.
+      expect(await statusAfter([200, 206]), 2062);
+      expect(await statusAfter([200, 200, 206]), 2063);
+    });
+
+    test('höchstens zweimal, dann geht die 200 weiter', () async {
+      expect(await statusAfter([200, 200, 200, 206]), 2003);
+    });
+
+    test('ohne Range bleibt es bei einer Anfrage', () async {
+      expect(await statusAfter([200, 206], range: false), 2001);
+    });
+
+    test('jede Wiederholung zählt', () async {
+      final counter = HostRequestCounter.instance..reset();
+      await statusAfter([200, 206]);
+      expect(counter.counts, {HostRequestKind.heights: 2});
+    });
+  });
+
   test('Dart und native Zählung landen je Art zusammen', () {
     expect(
       mergeHostCounts(
