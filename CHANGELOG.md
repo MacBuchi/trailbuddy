@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Die Uhr stürzt am Ende einer langen Fahrt nicht mehr ab
+
+*Version 0.214.1 (Uhr-App 1.13.1), 2026-12-15*
+
+Nach einer langen Route und einer langen Fahrt konnte die Uhr beim Beenden mit „IQ!“ abstürzen, gerade als sie die Fahrt ans Handy schicken wollte. Jetzt räumt sie die Route vorher aus dem Speicher und schickt die Fahrt in kleineren Teilen. Ist trotzdem zu wenig Platz, wartet der Teil und versucht es noch einmal, statt abzustürzen. Die Fahrt bleibt auf der Uhr, bis das Handy sie hat.
+
 ## Die Navigation dreht sich flüssig mit
 
 *Version 0.214.0, 2026-12-15*

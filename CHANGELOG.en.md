@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## The watch no longer crashes at the end of a long ride
+
+*Version 0.214.1 (watch app 1.13.1), 2026-12-15*
+
+After a long route and a long ride the watch could crash with “IQ!” when you finished, right as it was sending the ride to the phone. Now it clears the route from memory first and sends the ride in smaller parts. If there is still too little room, the part waits and tries again instead of crashing. The ride stays on the watch until the phone has it.
+
 ## Navigation turns smoothly with you
 
 *Version 0.214.0, 2026-12-15*

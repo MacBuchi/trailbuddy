@@ -34,9 +34,11 @@ class RideLog {
     static const EVERY_S = 5;
     static const CHUNK_POINTS = 60;
     static const FLUSH_POINTS = 12;
-    //! So viele Stücke je Nachricht ans Handy: 6 × 123 Zahlen bleiben unter
-    //! den 800 einer Nachricht der Route.
-    static const CHUNKS_PER_MSG = 6;
+    //! So viele Stücke je Nachricht ans Handy: 3 × 123 Zahlen bleiben unter
+    //! den 400 eines Stücks Route (#673). Mit 6 lag beim Beenden die
+    //! Nachricht neben Route und Details — Out Of Memory an der fēnix 6S
+    //! (Feld 2026-11-29, #694).
+    static const CHUNKS_PER_MSG = 3;
     //! Kürzer ist keine Fahrt (ein Start vom Sofa): 2 min, 200 m.
     static const MIN_POINTS = 24;
     static const MIN_M = 200.0;
@@ -404,6 +406,13 @@ class RideLog {
     static function messageCount(entry as Array) as Number {
         var chunks = entry[1] as Number;
         return (chunks + CHUNKS_PER_MSG - 1) / CHUNKS_PER_MSG;
+    }
+
+    //! So viel Speicher braucht Nachricht [p] beim Senden, geschätzt wie
+    //! bei `PhoneRoute.take`: 4 KB + 16 B je Zahl; die erste trägt dazu
+    //! den Ring (`ev`) und die Marken (`m`).
+    static function need(p as Number) as Number {
+        return 4096 + 16 * (CHUNKS_PER_MSG * 123 + (p == 0 ? 160 : 0));
     }
 
     //! Nachricht [p] der wartenden Fahrt [entry]: `{t: "w", id, p, n, c}`

@@ -9919,7 +9919,7 @@
       }
     }
   },
-  "watchEvSent": "{d, select, d0{Ende abgenommen} d1{Ende nicht abgenommen} d2{Fahrt abgenommen} d3{Fahrt nicht abgenommen} other{?}}",
+  "watchEvSent": "{d, select, d0{Ende abgenommen} d1{Ende nicht abgenommen} d2{Fahrt abgenommen} d3{Fahrt nicht abgenommen} d4{Fahrt wartet auf Speicher} other{?}}",
   "@watchEvSent": {
     "description": "Uhr-Protokoll, Zeile: ob Garmin Connect eine Nachricht der Uhr abnahm.",
     "placeholders": {

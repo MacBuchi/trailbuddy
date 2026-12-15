@@ -674,8 +674,10 @@ Entscheidung 5. Gebaut in `garmin/source/RideLog.mc` (Uhr),
   vor START, oder das Handy beendet die Navigation): die Fahrt in die
   Warteschlange (zu kurz: „Fahrt zu kurz, nicht gespeichert"); ist ein
   Handy verbunden, gehen die wartenden Fahrten hinüber — `{t: "w", id,
-  p, n, c}`, je Nachricht bis zu 6 Stücke (~740 Zahlen), eine nach der
-  anderen; die Uhr zeigt „Fahrt geht ans Handy · 1/2". Erst `{t: "wk",
+  p, n, c}`, je Nachricht bis zu 3 Stücke (~370 Zahlen, seit 1.13.1,
+  #694; vorher 6), eine nach der anderen — vorher gehen Route, Details
+  und Ansicht aus dem Speicher, und reicht der freie Speicher nicht für
+  den Teil, wartet er wie nach einem Fehler (`wf` Art `m`); die Uhr zeigt „Fahrt geht ans Handy · 1/2". Erst `{t: "wk",
   id}` vom Handy löscht sie auf der Uhr; dann kurz vibrieren, „Fahrt ist
   auf dem Handy", zu. Ohne Antwort in 20 s, ohne Handy oder mit ZURÜCK
   geht die App zu, und die Fahrt wartet („Fahrt gespeichert, wartet aufs

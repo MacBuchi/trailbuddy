@@ -522,7 +522,7 @@ void main() {
             'Keine Fahrt wartet',
             () => stateUntil((s) => s['q'] == 0),
           );
-          await send({'t': '_l', 'n': 13});
+          await send({'t': '_l', 'n': 7});
           await send({'t': '_e', 'p': 1, 'n': 2});
           inbox.clear();
           await step('lange Fahrt im hallo', () async {
@@ -539,7 +539,7 @@ void main() {
             'lange Fahrt quittiert',
             () => stateUntil((s) => s['q'] == 0),
           );
-          await send({'t': '_l', 'n': 13});
+          await send({'t': '_l', 'n': 7});
           // PART_TRIES (3) Wiederholungen + der erste Versuch.
           await send({'t': '_e', 'p': 2, 'n': 4});
           inbox.clear();

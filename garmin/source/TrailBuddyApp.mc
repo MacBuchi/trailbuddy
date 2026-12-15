@@ -96,6 +96,11 @@ class TrailBuddyApp extends Application.AppBase {
         return (Communications has :registerForPhoneAppMessages) && System.getDeviceSettings().phoneConnected;
     }
 
+    //! Freier Speicher der App, vor jedem Teil der Fahrt.
+    function freeMemory() as Number {
+        return System.getSystemStats().freeMemory;
+    }
+
     //! An das Handy: einfach, „beendet" ([WatchCore.SEND_END]) oder ein
     //! Stück der Fahrt ([WatchCore.SEND_RIDE]) — die beiden melden zurück.
     (:nobench)
@@ -385,7 +390,7 @@ class TrailBuddyApp extends Application.AppBase {
     //   `{t: "_e", p, n}`     die nächsten n Sendungen von Teil p der Fahrt
     //                         scheitern (`onError`, #666)
     //   `{t: "_l", n}`        eine erfundene Fahrt aus n Stücken wartet
-    //                         (13 Stücke = 3 Nachrichten, #666)
+    //                         (7 Stücke = 3 Nachrichten, #666)
     //   `{t: "_s"}`           nur den Stand melden
     //   `{t: "_r"}`           der nächste Start (binnen 2 min) behält den
     //                         Speicher (der Treiber startet neu, #510)

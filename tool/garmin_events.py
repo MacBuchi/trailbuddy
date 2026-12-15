@@ -47,7 +47,8 @@ KINDS: dict[int, tuple[str, list[str]]] = {
                  "Trail behalten", "Trail verwerfen", "Route beenden"]),
     # 3–6: die Arten der Nachrichten, aus EventLog.mc (msg_names).
     7: ("Übertragung", ["Ende abgenommen", "Ende nicht abgenommen",
-                        "Fahrt abgenommen", "Fahrt nicht abgenommen"]),
+                        "Fahrt abgenommen", "Fahrt nicht abgenommen",
+                        "Fahrt wartet auf Speicher"]),
     8: ("Stand", ["bereit", "Aufnahme", "Pause", "freie Fahrt", "Route geladen",
                   "geht zu", "Routenwechsel", "Lader wartet"]),
     9: ("Fix", ["keiner", "auf der Linie", "abseits", "frei"]),

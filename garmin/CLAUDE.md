@@ -419,6 +419,17 @@ Abbiegehinweise.
   (Teil p scheitert n-mal) und `_l` (erfundene Fahrt aus n Stücken, 13 =
   drei Nachrichten) den Fall im Kettenstand laufen. Kosten im
   Vorführmodus +0,6 KB (1000 Punkte, 112,3 → 112,9 KB).
+  **Speicher beim Beenden** (#694, 1.13.1; Feld 2026-11-29, fēnix 6S
+  1.12.1: Out Of Memory in `EndAck.onComplete → endAcked → endSent →
+  startUpload → sendRidePart → transmit`): Die Nachricht der Fahrt lag
+  neben Route, Details und Ansicht, die Protokoll 4 bis zur Reserve
+  füllt. Seitdem setzt `closeDown` erst `release()` (Platzhalter für
+  Route, Verfolgung, Ansicht), `CHUNKS_PER_MSG` ist 3 (~370 Zahlen,
+  unter den 400 eines Stücks Route), und `sendRidePart` prüft vorher
+  `_host.freeMemory()` gegen `RideLog.need(p)` (4 KB + 16 B je Zahl wie
+  `take`): zu knapp → `partFailed(e, "m")`, Ereignis 7.4. Gegenprobe
+  2026-12-15: ohne `release()` ist `coreQuitReleasesRouteBeforeRide`
+  rot, ohne die Prüfung `coreRidePartWaitsForMemory`.
   **Befund dabei (2026-11-28):** Schon `main` (1.10.1) nimmt im
   Kettenstand (`CHAIN_BIG=700`) die zweite große Route während der Fahrt
   nicht mehr (`x` mem; geladen 100,2 KB, vorher 97,9 KB bei #515) — die

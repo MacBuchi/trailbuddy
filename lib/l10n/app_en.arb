@@ -1855,7 +1855,7 @@
   "watchEvMenu": "{d, select, d0{Menu: resume} d1{Menu: save} d2{Menu: discard} d3{Answer: yes} d4{Answer: no} d5{Keep trail} d6{Discard trail} d7{End route} other{?}}",
   "watchEvIn": "from phone: {type}",
   "watchEvOut": "to phone: {type}",
-  "watchEvSent": "{d, select, d0{End accepted} d1{End not accepted} d2{Ride accepted} d3{Ride not accepted} other{?}}",
+  "watchEvSent": "{d, select, d0{End accepted} d1{End not accepted} d2{Ride accepted} d3{Ride not accepted} d4{Ride waits for memory} other{?}}",
   "watchEvState": "{d, select, d0{State: ready} d1{State: recording} d2{State: paused} d3{State: free ride} d4{State: route loaded} d5{State: closing} d6{State: route swap} d7{State: loader waits} other{?}}",
   "watchEvFix": "{d, select, d0{GPS: none} d1{GPS: on the route} d2{GPS: off route} d3{GPS: free} other{?}}",
   "watchEvDue": "{d, select, d0{Deadline: close} d1{Deadline: swap} d2{Deadline: calm minute} d3{Deadline: wait over} other{?}}",

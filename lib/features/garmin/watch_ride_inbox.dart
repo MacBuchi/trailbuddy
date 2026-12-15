@@ -104,7 +104,11 @@ class WatchRideInbox extends Notifier<int> {
       if (failed != null) {
         debugPrint(
           'TB-GARMIN w: Stück ${failed.part}/${failed.of} kam nicht an '
-          '(${failed.silent ? 'keine Antwort' : 'Fehler'})',
+          '(${failed.silent
+              ? 'keine Antwort'
+              : failed.memory
+              ? 'Speicher der Uhr'
+              : 'Fehler'})',
         );
       }
       if (hello.rides.isNotEmpty) {
