@@ -38,11 +38,47 @@ const kNavArriveM = 30.0;
 /// Darunter dreht der GPS-Kurs im Stand zufällig — es gilt der letzte.
 const kNavHeadingMinSpeedMps = 2.0;
 
-/// Der Zoom der Folgeansicht beim Start (256er-Stufen der Fassade).
-const kNavZoom = 16.0;
+/// Der Zoom der Folgeansicht beim Start (256er-Stufen der Fassade). Seit
+/// 0.214.0 eine Stufe näher (#676, Feldbericht 0.208.0: „zoom zu weit
+/// weg"): rund 500 m Breite auf dem Telefon statt 1 km — genug für die
+/// nächste Abzweigung, und der Trail ist kein Strich mehr.
+const kNavZoom = 17.0;
+
+/// So lange dreht die Karte auf einen neuen Kurs (#676: „Karte sollte sich
+/// mitdrehen (flüssig)"). Kürzer als der Abstand der Fixe (1 s), damit
+/// eine Drehung fertig ist, bevor die nächste beginnt.
+const kNavGlide = Duration(milliseconds: 800);
+
+/// Kleinere Kursänderungen drehen die Karte nicht: Der GPS-Kurs zittert
+/// auf gerader Strecke um ein paar Grad, und eine Karte, die dauernd
+/// wackelt, liest sich schlechter als eine, die kurz hinterherhinkt.
+const kNavBearingDeadbandDeg = 4.0;
+
+/// Die kürzeste Drehung von [fromDeg] nach [toDeg], in (-180, 180] —
+/// von 350° nach 10° sind es +20°, nicht −340°.
+double turnDeg(double fromDeg, double toDeg) {
+  final d = ((toDeg - fromDeg) % 360 + 360) % 360;
+  return d > 180 ? d - 360 : d;
+}
+
+/// Die Richtung nach dem Anteil [t] (0…1) einer Drehung über den kürzeren
+/// Weg, in [0, 360).
+double glideBearing(double fromDeg, double toDeg, double t) {
+  final b = fromDeg + turnDeg(fromDeg, toDeg) * t.clamp(0.0, 1.0);
+  return (b % 360 + 360) % 360;
+}
+
+/// Der Kurs, auf den die Karte dreht: [targetDeg], außer er liegt weniger
+/// als [kNavBearingDeadbandDeg] neben dem, wohin sie schon zeigt
+/// ([shownDeg]).
+double settledBearing(double? shownDeg, double targetDeg) =>
+    shownDeg != null &&
+        turnDeg(shownDeg, targetDeg).abs() < kNavBearingDeadbandDeg
+    ? shownDeg
+    : targetDeg;
 
 /// Darunter ist eine Folgeansicht nie gemeint: Die Karte kam aus der
-/// Länderansicht, und MapLibre hatte den ersten Schritt auf [kNavZoom]
+/// Länderansicht, und MapLibre hatte den ersten Schritt auf die Folgeansicht
 /// noch nicht übernommen, als der nächste Fix den Zoom der Kamera las —
 /// die Navigation folgte dann auf Länderzoom (Gerätetest 2026-11-07,
 /// Start aus „Meine Fahrten"). Ein Fix darunter nimmt wieder [kNavZoom].

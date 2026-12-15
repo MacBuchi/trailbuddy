@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart' show Position;
@@ -57,7 +58,16 @@ import '../routing/nav_service.dart';
 import '../routing/nav_sections.dart';
 import '../routing/nav_view.dart';
 import '../routing/route_progress.dart'
-    show followCenter, kNavMinFollowZoom, kNavPipZoom, kNavZoom, pipAheadPx;
+    show
+        followCenter,
+        glideBearing,
+        kNavGlide,
+        kNavMinFollowZoom,
+        kNavPipZoom,
+        kNavZoom,
+        pipAheadPx,
+        settledBearing,
+        turnDeg;
 import '../routing/route_elevation.dart'
     show RouteCursorSymbol, routeProfileCursorProvider;
 import '../routing/route_profile.dart' show RiderProfile, RoutePrefs;
@@ -130,7 +140,8 @@ class MapScreen extends ConsumerStatefulWidget {
   ConsumerState<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends ConsumerState<MapScreen> {
+class _MapScreenState extends ConsumerState<MapScreen>
+    with SingleTickerProviderStateMixin {
   // Beim Aufbau gegriffen: Im `dispose` ist `ref` nicht mehr zu lesen.
   late final ScreenHolds _screen = ref.read(screenHoldsProvider);
   static const _rideScreenHold = #ride;
@@ -556,6 +567,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     _loadDebounce?.cancel();
     _loopNoteTimer?.cancel();
     _searchPinTimer?.cancel();
+    _glide?.dispose();
     super.dispose();
   }
 
@@ -1350,32 +1362,116 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   /// Die Kamera auf den letzten Fix: gedreht nach dem Kurs, die Position
   /// im unteren Drittel. Mit „Norden" genordet und mittig.
+  ///
+  /// Die Position springt mit jedem Fix (ein paar Pixel; der Punkt bleibt
+  /// so genau auf seinem Platz), die DREHUNG gleitet über [kNavGlide] auf
+  /// den neuen Kurs (#676). Liegt ein Finger auf der Karte, bleibt die
+  /// Kamera, wo die Hand sie hat — das Gleiten setzte sie sonst Bild für
+  /// Bild zurück, und zwei Finger kämen nie zum Zoomen.
   void _follow() {
     final session = ref.read(navigationProvider);
     final state = session?.state;
     if (session == null || state == null) return;
+    if (_pointersOnMap > 0) {
+      _glide?.stop();
+      return;
+    }
     final pip = ref.read(pipModeProvider);
     final camera = _controller.zoom;
     final zoom = pip
         ? kNavPipZoom
         : _navZoom ?? (camera < kNavMinFollowZoom ? kNavZoom : camera);
     if (!pip) _navZoom = null;
-    final bearing = session.bearingDeg;
     // Die Höhe des Fensters, nicht die der letzten Kamera: Gleich nach dem
     // Wechsel ins Bild-im-Bild meldet die noch das Vollbild, und die
     // Position lag 120 dp voraus unter einem 176 dp hohen Fenster (#415).
     final height = MediaQuery.sizeOf(context).height;
     _followHeight = height;
-    final center = session.north
-        ? state.position
+    final shown = _shownBearing;
+    final target = session.north
+        ? 0.0
+        : settledBearing(_glideTo ?? shown, session.bearingDeg);
+    _followFrame = (
+      position: state.position,
+      zoom: zoom,
+      height: height,
+      aheadPx: pip ? pipAheadPx(height) : null,
+      north: session.north,
+    );
+    _glide?.stop();
+    // Erster Fix, „Norden", Bild-im-Bild, reduzierte Bewegung: sofort,
+    // ohne Fahrt (Design-README 9).
+    if (shown == null ||
+        session.north ||
+        pip ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _glideFrom = _glideTo = target;
+      _followAt(target);
+      return;
+    }
+    _glideFrom = shown;
+    _glideTo = target;
+    _followAt(shown);
+    if (turnDeg(shown, target).abs() > 0.1) {
+      (_glide ??= createTicker(_onGlide)).start();
+    }
+  }
+
+  void _fingerOff() {
+    if (_pointersOnMap > 0) _pointersOnMap--;
+  }
+
+  /// Wohin die Karte gerade zeigt (null: keine Folgeansicht).
+  double? _shownBearing;
+  double? _glideFrom;
+  double? _glideTo;
+  Ticker? _glide;
+
+  /// Was der letzte Fix für die Kamera festgelegt hat — das Gleiten dreht
+  /// nur noch.
+  ({LatLng position, double zoom, double height, double? aheadPx, bool north})?
+  _followFrame;
+
+  /// Finger auf der Karte (zwei zum Zoomen); solange einer liegt, folgt
+  /// die Kamera nicht.
+  int _pointersOnMap = 0;
+
+  void _onGlide(Duration elapsed) {
+    final from = _glideFrom;
+    final to = _glideTo;
+    if (from == null ||
+        to == null ||
+        _pointersOnMap > 0 ||
+        ref.read(navigationProvider) == null) {
+      _glide?.stop();
+      return;
+    }
+    final t = elapsed.inMicroseconds / kNavGlide.inMicroseconds;
+    _followAt(glideBearing(from, to, t));
+    if (t >= 1) _glide?.stop();
+  }
+
+  void _followAt(double bearing) {
+    final f = _followFrame;
+    if (f == null) return;
+    _shownBearing = bearing;
+    final center = f.north
+        ? f.position
         : followCenter(
-            state.position,
+            f.position,
             bearing,
-            zoom,
-            height,
-            aheadPx: pip ? pipAheadPx(height) : null,
+            f.zoom,
+            f.height,
+            aheadPx: f.aheadPx,
           );
-    _controller.move(center, zoom, bearing: bearing);
+    _controller.move(center, f.zoom, bearing: bearing);
+  }
+
+  /// Nach der Navigation: kein Gleiten mehr, die nächste fängt ohne Kurs an.
+  void _endFollow() {
+    _glide?.stop();
+    _shownBearing = _glideFrom = _glideTo = null;
+    _followFrame = null;
   }
 
   void _fitTo(List<Trail> trails) =>
@@ -1967,6 +2063,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         unawaited(ref.read(pictureInPictureProvider).allow(next != null));
       }
       if (prev != null && next == null) {
+        _endFollow();
         _controller.move(_controller.center, _controller.zoom);
         // Kam sie aus einem Ergebnis des Planers, steht es wieder da —
         // eingeklappt, ein Schritt bis zur normalen Karte (10.5).
@@ -2339,31 +2436,37 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
-            MapView(
-              config: MapViewConfig(
-                initialCenter: _dachCenter,
-                initialZoom: _initialZoom,
-                // OSM liefert Kacheln nur bis Zoom 19; unten reicht 3.
-                minZoom: 3,
-                maxZoom: 19,
-                backgroundColor: AppColors.mapBackground,
-                // Die Quellen der offiziellen Trails, solange die Ebene an
-                // ist und eine ihrer Regionen geladen.
-                bottomLeftInset: toolsOpen || loop.open ? kRailWidth + 8 : 0,
-                attributions: [
-                  if (officialOn)
-                    for (final src in official.loadedSources)
-                      '${src.attribution} (${src.license})',
-                ],
-                // In der Folgeansicht tun Taps nichts: Die Trefferprüfung
-                // rechnet ohne Drehung (Konzept-Routing 9.2).
-                onHit: nav == null ? _onHit : null,
-                onTap: nav == null ? _onMapTap : null,
-                onLongPress: nav == null ? _onLongPress : null,
-                onCameraIdle: _onCameraIdle,
+            Listener(
+              // Zählt nur mit, fängt nichts ab (#676, [_follow]).
+              onPointerDown: (_) => _pointersOnMap++,
+              onPointerUp: (_) => _fingerOff(),
+              onPointerCancel: (_) => _fingerOff(),
+              child: MapView(
+                config: MapViewConfig(
+                  initialCenter: _dachCenter,
+                  initialZoom: _initialZoom,
+                  // OSM liefert Kacheln nur bis Zoom 19; unten reicht 3.
+                  minZoom: 3,
+                  maxZoom: 19,
+                  backgroundColor: AppColors.mapBackground,
+                  // Die Quellen der offiziellen Trails, solange die Ebene an
+                  // ist und eine ihrer Regionen geladen.
+                  bottomLeftInset: toolsOpen || loop.open ? kRailWidth + 8 : 0,
+                  attributions: [
+                    if (officialOn)
+                      for (final src in official.loadedSources)
+                        '${src.attribution} (${src.license})',
+                  ],
+                  // In der Folgeansicht tun Taps nichts: Die Trefferprüfung
+                  // rechnet ohne Drehung (Konzept-Routing 9.2).
+                  onHit: nav == null ? _onHit : null,
+                  onTap: nav == null ? _onMapTap : null,
+                  onLongPress: nav == null ? _onLongPress : null,
+                  onCameraIdle: _onCameraIdle,
+                ),
+                controller: _controller,
+                layers: layers,
               ),
-              controller: _controller,
-              layers: layers,
             ),
             // Nicht positioniert, wie die Leisten unten: Seine SafeAreas
             // spannen den Stack auf, auch wo die Karte das nicht tut.

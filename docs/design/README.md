@@ -767,6 +767,7 @@ Jede Animation ist aus, wenn das System es will
 | 1u Tour-Ring | Lime-Ring um das Gemeinte pulsiert 3 → 7 px (Abschnitt 12) | 1,8 s, Schleife, solange die Tour läuft |
 | 1v Tour-Hand | herankommen, drücken, abheben (Wischen: rechts nach links) | 1,8 s, Schleife |
 | 1w Startseiten-Bild | ein Punkt fährt die Serpentine ab: Moment am Start, weich die Linie entlang, Moment am Ziel (`introDriftAt`) | 4 s, Schleife; ohne Takt der Punkt am Ziel |
+| 1x Folgeansicht dreht | die Karte dreht über den kürzeren Weg auf den neuen GPS-Kurs, linear; Änderungen unter 4° drehen nicht, ein Finger auf der Karte hält sie an; die Position springt je Fix (#676, `kNavGlide`) | 0,8 s je Fix; ohne Takt sofort |
 
 Gebaut in 0.45.0 (`lib/core/widgets/motion.dart`, `start_splash.dart`;
 die Keyframes stehen je als pure Funktion daneben — `splashAt`,

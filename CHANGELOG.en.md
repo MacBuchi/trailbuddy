@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## Navigation turns smoothly with you
+
+*Version 0.214.0, 2026-12-15*
+
+During navigation the map is now one step closer: you see about half a kilometre instead of a whole one, and the trail ahead is no longer a thin line. When you turn, the map rotates smoothly to the new direction in under a second instead of jumping with every position fix. Small GPS wobbles on a straight stretch leave it still. While your fingers move or zoom the map, it holds still.
+
 ## Updated building blocks under the hood
 
 *Version 0.213.1, 2026-12-15*

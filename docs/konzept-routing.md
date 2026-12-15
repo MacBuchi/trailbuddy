@@ -925,8 +925,11 @@ Karte — dieselbe `MapView`-Fassade, derselbe Stil, dieselben Bereiche
 offline.
 
 - **Die Karte dreht mit der Fahrtrichtung**, die eigene Position sitzt
-  im unteren Drittel, Zoom 16 als Vorgabe (zwei Finger ändern ihn, die
-  Drehung bleibt). Die Richtung kommt aus dem GPS-Kurs
+  im unteren Drittel, Zoom 17 als Vorgabe (bis 0.213 16 — Feldbericht
+  #676: „zu weit weg"; zwei Finger ändern ihn, die Drehung bleibt).
+  Die Drehung gleitet in 0,8 s auf den neuen Kurs, unter 4° dreht sie
+  nicht, und solange ein Finger auf der Karte liegt, folgt die Kamera
+  nicht (#676: „flüssig"). Die Richtung kommt aus dem GPS-Kurs
   (`Position.heading`), nicht vom Kompass — der Kompass zittert am
   Lenker und braucht ein neues Paket. Unter 2 m/s gilt der letzte Kurs
   weiter (im Stand dreht der GPS-Kurs zufällig); vor dem ersten Kurs
@@ -1170,7 +1173,7 @@ nur eng gewährt; PiP braucht keine.
 3. **Bildschirm an**: Schalter, Vorgabe an, nur in der Folgeansicht
    (9.4).
 
-Die Zahlen (30 m, zwei Fixe, 800 m Fenster, 200 m voraus, Zoom 16,
+Die Zahlen (30 m, zwei Fixe, 800 m Fenster, 200 m voraus, Zoom 17,
 2 m/s) sind Startwerte; sie ändert der Feldeinsatz, nicht dieses
 Dokument allein.
 

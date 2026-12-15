@@ -60,7 +60,7 @@ import 'package:trailbuddy/features/routing/nav_providers.dart'
         lastNavProvider,
         navigationProvider;
 import 'package:trailbuddy/features/routing/route_progress.dart'
-    show kNavPipBarShare, kNavPipZoom, pipAheadPx;
+    show kNavGlide, kNavPipBarShare, kNavPipZoom, kNavZoom, pipAheadPx;
 import 'package:trailbuddy/features/trails/grade_shield.dart';
 import 'package:trailbuddy/models/trail.dart';
 
@@ -381,7 +381,7 @@ void main() {
       expect(textIn('nav-dist'), contains('1,5'));
       // Im Stand gilt die Richtung der Linie: nach Osten, also Osten oben.
       expect(fakeMap(tester).bearing, closeTo(90, 1));
-      expect(fakeMap(tester).zoom, 16);
+      expect(fakeMap(tester).zoom, kNavZoom);
       // Die Position steht im unteren Drittel: Die Mitte liegt östlich davon.
       expect(fakeMap(tester).center.longitude, greaterThan(_lng(0)));
       // Die Route liegt unter dem Netz in der Farbe des Ergebnisses.
@@ -405,8 +405,48 @@ void main() {
         hasLength(1),
       );
       // Der GPS-Kurs gilt in Fahrt.
+      // Sie dreht flüssig (#676): erst ein Stück, nach [kNavGlide] ganz.
       await fix(tester, _lat, _lng(11), heading: 80);
+      expect(fakeMap(tester).bearing, inExclusiveRange(80, 90));
+      await tester.pump(kNavGlide);
+      await tester.pump();
       expect(fakeMap(tester).bearing, 80);
+      // Ein Zittern von wenigen Grad dreht sie nicht.
+      await fix(tester, _lat, _lng(11) + 0.00002, heading: 82);
+      await tester.pump(kNavGlide);
+      expect(fakeMap(tester).bearing, 80);
+      // Liegt ein Finger auf der Karte, bleibt die Kamera, wo sie ist —
+      // auch wenn ein Fix kommt; danach folgt sie wieder.
+      // Die Fake-Karte ist im Test so klein wie ihr Inhalt und liegt unter
+      // der Anfahrt-Karte — die Zeiger gehen deshalb direkt an den Zähler
+      // um die Karte.
+      final onMap = tester.widget<Listener>(
+        find
+            .ancestor(
+              of: find.byType(FakeMapView),
+              matching: find.byType(Listener),
+            )
+            .first,
+      );
+      onMap.onPointerDown!(const PointerDownEvent());
+      final held = fakeMap(tester).center;
+      await fix(tester, _lat, _lng(11) + 0.00004, heading: 60);
+      await tester.pump(kNavGlide);
+      expect(fakeMap(tester).bearing, 80);
+      expect(fakeMap(tester).center, held);
+      onMap.onPointerUp!(const PointerUpEvent());
+      // Ein Finger mitten in einer Drehung hält sie an.
+      await fix(tester, _lat, _lng(11) + 0.00005, heading: 40);
+      onMap.onPointerDown!(const PointerDownEvent());
+      final midway = fakeMap(tester).bearing;
+      expect(midway, inExclusiveRange(40, 80));
+      await tester.pump(kNavGlide);
+      expect(fakeMap(tester).bearing, midway);
+      onMap.onPointerUp!(const PointerUpEvent());
+      await fix(tester, _lat, _lng(11) + 0.00006, heading: 60);
+      await tester.pump(kNavGlide);
+      await tester.pump();
+      expect(fakeMap(tester).bearing, 60);
 
       // Abseits: ein Ausreißer zählt nicht, der zweite Fix in Folge schon —
       // dann schlägt die Abseits-Karte alles.
@@ -2139,16 +2179,16 @@ void main() {
   );
 
   testWidgets(
-    'a follow view stuck on country zoom goes back to 16 with the next fix (device check 2026-11-07)',
+    'a follow view stuck on country zoom goes back to the start zoom with the next fix (device check 2026-11-07)',
     (tester) async {
       await startFromRides(tester);
       await tester.tap(find.byKey(const ValueKey('nav-go')));
       await settle(tester);
-      expect(fakeMap(tester).zoom, 16);
+      expect(fakeMap(tester).zoom, kNavZoom);
       // Wie am Pixel: Die Kamera steht noch auf der Länderansicht von vorher.
       fakeMap(tester).move(fakeMap(tester).center, 5);
       await fix(tester, _lat, _lng(2));
-      expect(fakeMap(tester).zoom, 16);
+      expect(fakeMap(tester).zoom, kNavZoom);
       // Zwei Finger, die nur etwas weiter weg zoomen, bleiben stehen.
       fakeMap(tester).move(fakeMap(tester).center, 13.5);
       await fix(tester, _lat, _lng(3));
@@ -2372,7 +2412,7 @@ void main() {
       pip.grow();
       await settle(tester);
       expect(find.byKey(const ValueKey('nav-off')), findsOneWidget);
-      expect(fakeMap(tester).zoom, 16);
+      expect(fakeMap(tester).zoom, kNavZoom);
       // Groß und navigierend: weiter ohne Reiterleiste (Vollbild).
       expect(find.byType(NavigationBar), findsNothing);
       expect(screen.calls.last, isTrue);
