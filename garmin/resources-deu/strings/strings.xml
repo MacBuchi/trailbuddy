@@ -46,4 +46,5 @@
     <string id="StartFree">Freie Fahrt</string>
     <string id="StartLast">Letzte Route</string>
     <string id="OffNoPhone">ABSEITS · OHNE HANDY</string>
+    <string id="OffNoPhoneShort">ABSEITS · SOLO</string>
 </strings>

@@ -123,6 +123,21 @@ Abbiegehinweise.
   rechnet das gegen `lib/core/app_colors.dart` nach. Karte hell (Satz
   `mapGrades`), Infofläche schwarz mit dem dunklen Satz (`gradeOnDark`).
   `dark.line` ist auf MIP schwarz und damit unsichtbar — dafür `555555`.
+  `ROUTE_PALE` (`AAFFAA`, das blasse Band, #660) hat KEINE App-Farbe:
+  Sein Kommentar nennt deshalb keinen Hexwert, sonst prüft der
+  Self-Test ihn gegen die nächste MIP-Farbe einer App-Farbe.
+- **Verblassen voraus** (#660, 1.13.0, `drawRoute`): Stufen über
+  `segmentAt(alongM + 150/400)` (binäre Suche), gezeichnet fern → nah.
+  Kostet nicht mehr als vorher: Das Band voraus lief früher zweimal über
+  alles, jetzt fern einmal, mitte und nah je zweimal. Der Zwilling
+  (`test/garmin/watch_twin.dart`) zeigt es nur schematisch (Bruchteile
+  0,45/0,8 der Linie, keine Meter).
+- **Die Zeile „Abseits"** (#661, `drawOffField`): `FONT_TINY`, passt sie
+  nicht in die Sehne `chordAround(w/2, MAP_R, y + ascent)`, `FONT_XTINY`
+  (`off_title_2`), ohne Handy dann `OffNoPhoneShort`. „ABSEITS · OHNE
+  HANDY" ist selbst in xtiny auf der fēnix 5 breiter als der Platz
+  (204 gegen 173 px). Der Zwilling fährt dieselbe Kaskade, Szene
+  `abseits_ohne_handy`.
 - **Schrift**: Die Systemschrift hat keinen Pfeil „↑" — der Pfeil vor dem
   Anstieg ist gezeichnet (`numberLine`, `climbText`). Die Zahlenschrift
   (`FONT_NUMBER_*`) hat kein Komma und kein „%": große Zahlen ganzzahlig,

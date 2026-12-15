@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Die Uhr zeigt, wohin es geht
+
+*Version 0.212.0 (Uhr-App 1.13.0), 2026-12-15*
+
+Auf der Uhr verblasst die Route voraus jetzt in Stufen wie in der App, nur kräftiger: die nächsten 150 Meter als breites Band, bis 400 Meter blasser und dahinter nur noch ein schmaler Strich. So sieht man an einer Kreuzung oder wo die Route zurückkommt, welcher Teil als Nächstes dran ist. Und der Hinweis „Abseits“ passt jetzt auch auf kleine runde Uhren: Ist der Text zu lang, nimmt die Uhr eine kleinere Schrift und ohne Handy die Kurzform „ABSEITS · SOLO“.
+
 ## „Bequem“ nimmt lieber den Radweg
 
 *Version 0.211.0, 2026-12-15*

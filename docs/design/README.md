@@ -1012,11 +1012,14 @@ Sensor-Symbol und der Zahl offener Fragen als `Badge`.
 Vorschlag"), Konzept `docs/konzept-garmin.md` Abschnitt 1.* Die
 Folgeansicht aus Abschnitt 13, geschnitten für 240 × 240 Pixel MIP mit
 64 Farben und ohne Glättung: **Karte hell** (weißer Grund, Band „B+" mit
-Rand in Moos, Trails in ihrer Stufenfarbe, gefahrener Teil als dünne
+Rand in Moos, voraus in drei Stufen verblasst (#660, MIP hat keine
+Deckkraft: bis 150 m voll, bis 400 m `AAFFAA` mit Rand in Lime, 10/6 px,
+dahinter 4 px Lime; von hinten nach vorn gezeichnet), Trails in ihrer Stufenfarbe, gefahrener Teil als dünne
 Linie in Moos, Abzweigungen als graue Stummel von 40 m, Schild als Form am
 Trailkopf voraus), **Infofläche schwarz** ab y 160 (seit #555; 168 ließ der Zahlenzeile am runden Rand zu wenig Breite) mit dem dunklen Satz
 (Schild + Name des nächsten Trails, Weg und Anstieg in Lime; auf dem
-Trail Name und Rest; abseits die ganze Fläche in Warnfarbe). Ab 10 km
+Trail Name und Rest; abseits die ganze Fläche in Warnfarbe; passt die Zeile nicht in die
+Sehne, erst die kleinere Schrift, ohne Handy dann „ABSEITS · SOLO“, #661). Ab 10 km
 ohne Nachkomma („123 km") — „123,5 km ▲2345" passt unten nicht in den
 Kreis (#555).
 Position bei y 128, „N" am Rand. **Der Ring** (Entwurf „Ring und
