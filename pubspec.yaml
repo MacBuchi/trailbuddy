@@ -19,7 +19,7 @@ dependencies:
   # Karte: flutter_map ist die Engine im Web und der Rückfall auf Android
   # (lib/features/map/map_view/). Online noch OSM-Raster, ohne Empfang die
   # mitgelieferte Vektor-Übersicht (docs/konzept-offline-karten.md).
-  flutter_map: ^8.3.2
+  flutter_map: ^8.4.0
   # 0.9 statt 0.10, weil `pmtiles` 1.x nur 0.9 kennt — dieselbe Lage wie
   # in PilzBuddy.
   latlong2: ^0.9.1
@@ -58,13 +58,13 @@ dependencies:
   # bleibt liegen“, Ambient-Cache für PMTiles erst ab 13.3.0) ist überflüssig.
   maplibre_android: 0.3.7+1
 
-  supabase_flutter: ^2.18.3
+  supabase_flutter: ^2.18.5
   # Die gescannte Einladung (#502): Android liefert die Adresse als Intent.
   # app_links kommt ohnehin schon mit (supabase_flutter nutzt dasselbe Paket
   # für den Anmeldungs-Rücksprung) — direkt, weil `invite_link.dart` den
   # Link selbst liest und der Linter eine transitive Abhängigkeit nicht
   # erlaubt.
-  app_links: ^7.2.1
+  app_links: ^7.2.2
   flutter_riverpod: ^2.6.1
   go_router: ^18.0.2
   intl: ^0.20.2
@@ -74,8 +74,8 @@ dependencies:
   # Die Zeichen der Anmelde-Anbieter (#398) als SVG: Google und Microsoft
   # verlangen ihr Logo im Knopf, und als Vektor bleibt es in jeder
   # Größe scharf, ohne je Auflösung ein Bild zu bündeln.
-  flutter_svg: ^2.2.3
-  http: ^1.6.0
+  flutter_svg: ^2.6.0
+  http: ^1.7.0
   # Die Übersicht einer Region kommt als ganze Datei (#220 Schritt 4) und
   # wird gegen die Prüfsumme ihres Manifests gelesen.
   crypto: ^3.0.8
@@ -88,7 +88,7 @@ dependencies:
   share_plus: ^13.3.1
   path_provider: ^2.1.5
   archive: ^3.4.10
-  geolocator: ^14.1.2
+  geolocator: ^14.2.0
   # Direkt festgeschrieben, nicht nur über `geolocator` (#586): Bis 5.2.0
   # meldet jeder Positions-Strom und jeder Einzel-Fix einen NMEA-Listener
   # und einen GNSS-Status-Callback an — synchrone Binder-Aufrufe auf dem
@@ -114,7 +114,7 @@ dependencies:
   connectivity_plus: ^7.3.1
   # Gespeicherte Kartenbereiche im Browser (Konzept-Schritt 3): IndexedDB
   # über idb_shim, dieselbe Implementierung läuft im Test im Speicher.
-  idb_shim: ^2.9.11
+  idb_shim: ^2.11.5
   # Push-Benachrichtigungen (#34): Firebase Cloud Messaging, sonst nichts
   # von Firebase — kein Analytics, kein Crashlytics. Push ist ein
   # NEBENFEATURE: Jeder Fehlerpfad in lib/core/push_messaging.dart endet
@@ -132,7 +132,7 @@ dependencies:
   # MapLibre nativ liest (`tile_store_io.dart`). Bringt SQLite über einen
   # Build-Hook mit; nur auf `dart:io` importiert, der Web-Build sieht es
   # nie. 3.6.0 statt 3.7.0: die jüngere war beim Einbau neun Tage alt.
-  sqlite3: ^3.8.0
+  sqlite3: ^3.9.3
   # Ein Foto am Hinweis (#37): Kamera oder Galerie. KEINE neue
   # Android-Berechtigung — Kamera-Intent und Photo Picker kommen ohne aus,
   # das Plugin-Manifest deklariert keine (PilzBuddy, geprüft 2026-09-22).
