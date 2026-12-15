@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## Bigger trail rings where there is more to ride
+
+*Version 0.210.0, 2026-12-15*
+
+In the overview, the size of a ring now shows how many trails it holds: a single trail stays a small ring, an area with many trails gets a bigger one.
+
 ## Map and heights load more reliably
 
 *Version 0.209.2, 2026-12-15*
