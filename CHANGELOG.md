@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## „Bequem“ nimmt lieber den Radweg
+
+*Version 0.211.0, 2026-12-15*
+
+Im Stil „Bequem“ wählt die Route jetzt deutlich lieber einen Radweg als eine kleine Straße, auch wenn der Radweg etwas länger ist.
+
 ## Größere Trail-Ringe, wo mehr los ist
 
 *Version 0.210.0, 2026-12-15*

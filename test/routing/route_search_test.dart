@@ -343,6 +343,23 @@ void main() {
     },
   );
 
+  test('Stil „Bequem" (#651): der Radweg vor der kürzeren Nebenstraße', () {
+    // Nebenstraße direkt 1 km flach (Bequem 240), Radweg über (500, 300)
+    // ≈ 1,17 km flach (Bequem ×0,8 = 224) — mit 1,0 wie die Nebenstraße
+    // hätte der Stil die Straße genommen.
+    final g = buildRoadGraph([
+      _way([(0, 0), (1000, 0)], cls: WayClass.nebenstrasse),
+      _way([(0, 0), (500, 300), (1000, 0)], cls: WayClass.radweg),
+    ], lat0: 47.5).graph;
+    final src = g.attach(_m([(0, 0)]).single)!,
+        dst = g.attach(_m([(1000, 0)]).single)!;
+    final easy = bio.withPrefs(const RoutePrefs(easy: true));
+    expect(
+      g.edges[shortestPath(g, src, dst, easy)!.edges.single].cls,
+      WayClass.radweg,
+    );
+  });
+
   test(
     'Verschenkte Höhe (#188) kostet auf einer Verbindung, auf einem Trail nicht',
     () {

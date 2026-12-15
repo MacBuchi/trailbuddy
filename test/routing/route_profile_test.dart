@@ -180,7 +180,12 @@ void main() {
         closeTo(2396.0, 1e-6),
         reason: '1,15 und die Steigzeit anderthalbmal',
       );
-      expect(k(p, WayClass.radweg, 1000, 0, 0), closeTo(240.0, 1e-6));
+      expect(
+        k(p, WayClass.radweg, 1000, 0, 0),
+        closeTo(192.0, 1e-6),
+        reason: 'Radweg 0,8 (#651)',
+      );
+      expect(k(p, WayClass.nebenstrasse, 1000, 0, 0), closeTo(240.0, 1e-6));
       expect(k(p, WayClass.hauptstrasse, 1000, 0, 0), closeTo(480.0, 1e-6));
       expect(
         k(p, WayClass.wanderweg, 1000, 100, 0),

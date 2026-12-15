@@ -279,7 +279,9 @@ double trailDownKmh(int? grade) => switch (grade) {
 /// Aufschlag `null` heißt: der des Profils (`pathUpFactor`/`pathDownFactor`).
 enum WayClass {
   forstweg(up: 1.0, down: 1.0, easy: 1.15, steep: kSteepFactorUnpaved),
-  radweg(up: 1.0, down: 1.0, easy: 1.0, steep: kSteepFactorPaved),
+  // „Bequem" nimmt den Radweg deutlich vor der Nebenstraße (#651,
+  // Betreiber 2026-12-15: etwa 0,8 zu 1,0).
+  radweg(up: 1.0, down: 1.0, easy: 0.8, steep: kSteepFactorPaved),
   nebenstrasse(up: 1.2, down: 1.2, easy: 1.0, steep: kSteepFactorPaved),
   zufahrt(up: 1.2, down: 1.2, easy: 1.0, steep: kSteepFactorPaved),
   wanderweg(

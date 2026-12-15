@@ -236,8 +236,11 @@ def pref_strength(prefs, key):
 # way-quality surcharge (bad tracks). All costs,
 # not minutes — the time shown stays the rider's. The "avoid roads"
 # switch does not apply: it would contradict the style.
+# Cycleways clearly ahead of minor roads (#651, operator 2026-12-15:
+# "about 0.8 vs 1.0"; the A* heuristic stays admissible above
+# kTrailConnectorFactor 0.6 in the app).
 EASY_FACTOR = {
-    "radweg": 1.0, "nebenstrasse": 1.0, "zufahrt": 1.0, "forstweg": 1.15,
+    "radweg": 0.8, "nebenstrasse": 1.0, "zufahrt": 1.0, "forstweg": 1.15,
     "landstrasse": 1.3, "hauptstrasse": 2.0, "bundesstrasse": 4.0,
     "fussweg": 2.5, "wanderweg": 3.0, "stufen": 6.0,
 }
@@ -1835,8 +1838,8 @@ def render_easy(frames):
            "*Vom Ende eines Trails zum Anfang eines anderen, Luftlinie etwa 1, 2 und 4 km — als Ersatz für "
            "„von hier zum Trailkopf“. Summen über alle Paare; Zeit ist die Modellzeit des Rads (der Stil "
            "ändert Kosten, keine Minuten).*", "",
-           "| Luftlinie | Paare | anders | Stil | Weg | Asphalt | Forstweg | Pfad | bergauf | steil | Zeit |",
-           "|---|---|---|---|---|---|---|---|---|---|---|"]
+           "| Luftlinie | Paare | anders | Stil | Weg | Asphalt | davon Radweg | Forstweg | Pfad | bergauf | steil | Zeit |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for want in EASY_PAIR_KM:
         group = [p for p in pairs if p["want_km"] == want]
         if not group:
@@ -1847,7 +1850,7 @@ def render_easy(frames):
             def share(classes):
                 return sum(l for p in group for c, l in p[key]["mix"].items() if c in classes) / length if length else 0.0
             out.append(f"| ~{want:.0f} km | {len(group)} | {changed} | {label} | {km(length)} "
-                       f"| {pct(share(PAVED_CLASSES))} | {pct(share(('forstweg',)))} | {pct(share(PATH_CLASSES))} "
+                       f"| {pct(share(PAVED_CLASSES))} | {pct(share(('radweg',)))} | {pct(share(('forstweg',)))} | {pct(share(PATH_CLASSES))} "
                        f"| {sum(p[key]['gain_m'] for p in group):.0f} hm | {sum(p[key]['steep_m'] for p in group):.0f} hm "
                        f"| {sum(p[key]['time_s'] for p in group) / 60:.0f} min |")
     longer = [p["easy"]["length_m"] / p["trail"]["length_m"] for p in pairs if p["changed"] and p["trail"]["length_m"] > 0]
@@ -2689,7 +2692,8 @@ def self_test():
     easy = {"style": "easy"}
     expect(abs(edge_cost_s("bio", "forstweg", 1000, 100, 0, prefs=easy) - (1040.0 * 1.15 + 1.5 * 800.0)) < 1e-9,
            "a gravel climb: 1.15 and the climb 1.5 times again")
-    expect(abs(edge_cost_s("bio", "radweg", 1000, 0, 0, prefs=easy) - 240.0) < 1e-9, "a flat cycleway: its time")
+    expect(abs(edge_cost_s("bio", "radweg", 1000, 0, 0, prefs=easy) - 192.0) < 1e-9, "a flat cycleway: 0.8 of its time (#651)")
+    expect(abs(edge_cost_s("bio", "nebenstrasse", 1000, 0, 0, prefs=easy) - 240.0) < 1e-9, "a flat minor road: its time")
     expect(abs(edge_cost_s("ebike", "nebenstrasse", 1000, 100, 0, prefs=easy) - (180.0 + 2.5 * 100 * 3600 / 850)) < 1e-9,
            "a minor road up: no surcharge, the e-bike rate")
     expect(edge_factor("bio", "hauptstrasse", 0, 0, {"style": "easy", "roads": False}) == 2.0,
