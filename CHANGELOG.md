@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Größere Trail-Ringe, wo mehr los ist
+
+*Version 0.210.0, 2026-12-15*
+
+In der Übersicht zeigt jetzt schon die Größe eines Rings, wie viele Trails darin stecken: ein einzelner Trail bleibt ein kleiner Ring, ein Gebiet mit vielen Trails bekommt einen größeren.
+
 ## Karte und Höhen laden zuverlässiger
 
 *Version 0.209.2, 2026-12-15*

@@ -65,6 +65,9 @@ void main() {
       tester,
     ).markers.where((marker) => marker.hitValue is TrailHotspot).single;
     expect((overview.hitValue as TrailHotspot).counts, [0, 1, 0, 0, 1, 0, 1]);
+    // #645: drei Trails machen den Ring größer als einer.
+    expect(overview.width, hotspotSizeFor(3));
+    expect(overview.width, greaterThan(kHotspotMinSize));
     expect(drawn(tester), isEmpty);
 
     map.move(map.center, 8.5);
@@ -100,6 +103,7 @@ void main() {
       tester,
     ).markers.where((marker) => marker.hitValue is TrailHotspot).single;
     expect((filtered.hitValue as TrailHotspot).count, 1);
+    expect(filtered.width, kHotspotMinSize);
     await tapMapAt(tester, filtered.point);
     await settle(tester);
     expect(map.zoom, 10);

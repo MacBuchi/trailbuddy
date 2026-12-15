@@ -13,7 +13,25 @@ import 'map_view/map_view.dart';
 
 const kTrailDetailZoom = 12.0;
 const _cellSize = 64.0;
-const _markerSize = 48.0;
+
+/// Der kleinste Ring (ein Trail): die Tippfläche von 44 dp.
+const kHotspotMinSize = 44.0;
+
+/// Der größte Ring, erreicht ab [kHotspotFullCount] Trails — so breit wie
+/// eine Zelle des Rasters, damit sich Nachbarn nicht überdecken.
+const kHotspotMaxSize = _cellSize;
+const kHotspotFullCount = 50;
+
+/// Der Durchmesser eines Rings mit [count] Trails (#645): logarithmisch,
+/// damit 2 gegen 1 sichtbar ist und 200 gegen 50 die Karte nicht zudeckt.
+double hotspotSizeFor(int count) {
+  if (count <= 1) return kHotspotMinSize;
+  final t = math.log(count) / math.log(kHotspotFullCount);
+  return (kHotspotMinSize + (kHotspotMaxSize - kHotspotMinSize) * t).clamp(
+    kHotspotMinSize,
+    kHotspotMaxSize,
+  );
+}
 
 class TrailHotspot {
   const TrailHotspot(this.center, this.counts, this.count);
@@ -82,11 +100,12 @@ MapViewMarker _marker(
     List.unmodifiable(counts),
     counts.fold(0, (total, count) => total + count),
   );
+  final size = hotspotSizeFor(hotspot.count);
   return MapViewMarker(
     key: ValueKey(('trail-hotspot', cellsAcross, cell)),
     point: point,
-    width: _markerSize,
-    height: _markerSize,
+    width: size,
+    height: size,
     hitValue: hotspot,
     child: _HotspotBadge(hotspot),
   );
@@ -106,7 +125,8 @@ class _HotspotBadge extends StatelessWidget {
         painter: _Ring(hotspot),
         child: Center(
           child: SizedBox(
-            width: 32,
+            // Die Lime-Mitte hat den Ring abgezogen (9 dp je Seite).
+            width: hotspotSizeFor(hotspot.count) - 16,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(

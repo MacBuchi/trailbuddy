@@ -451,7 +451,10 @@ Werk aus.
   Lime bzw. Warnfarbe.
 
 **Trail-Hotspots (#620).** Unter Zoom 12 bündelt die Übersicht die
-gefilterten Trails in 48-dp-Ringen mit der Anzahl in der Mitte.
+gefilterten Trails in Ringen mit der Anzahl in der Mitte. Die Größe
+wächst logarithmisch mit der Anzahl (#645): 44 dp für einen Trail (die
+Tippfläche), 64 dp ab 50 (die Breite einer Rasterzelle, Nachbarn
+überdecken sich nicht).
 Die Anzahl steht in Mono auf Lime, der Außenrand in Moos mit weißem Saum.
 Die Segmente folgen der Kartenpalette: S0, S1, S2, S3–S5 gemeinsam in
 Schwarz und „ohne Einschätzung“.
