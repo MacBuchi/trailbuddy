@@ -21,6 +21,8 @@ class FakeHost {
     var exited as Boolean = false;
     var gpsOn as Boolean = false;
     var paceMs as Number = 0;
+    //! Freier Speicher, wie ihn [freeMemory] meldet.
+    var mem as Number = 100000;
     //! Die Route ohne eine vom Handy; null = freie Fahrt (Store-Bau).
     var fallbackDict as Dictionary?;
 
@@ -34,6 +36,7 @@ class FakeHost {
     function now() as Number { return t; }
     function pace(ms as Number) as Void { paceMs = ms; }
     function connected() as Boolean { return link; }
+    function freeMemory() as Number { return mem; }
     function send(msg as Dictionary, kind as Number) as Void {
         sent.add(msg);
         kinds.add(kind);
@@ -127,7 +130,7 @@ function done() as Void {
     Application.Storage.deleteValue("wf");
 }
 
-//! Eine erfundene Fahrt aus [n] Stücken wartet (13 = drei Nachrichten, #666).
+//! Eine erfundene Fahrt aus [n] Stücken wartet (7 = drei Nachrichten zu 3 Stücken, #666).
 function longRide(n as Number) as Void {
     for (var k = 0; k < n; k++) {
         Application.Storage.setValue(RideLog.key("lang", k), [k * 3000, 100, 1000000 + k * 300, 4000, 0, 50 << 16, 5 << 16]);
@@ -771,7 +774,7 @@ function coreRideUploadWaitsForAck(logger as Logger) as Boolean {
 function coreRidePartRetries(logger as Logger) as Boolean {
     var h = new FakeHost();
     var c = TestCore.loaded(h);
-    TestCore.longRide(13);
+    TestCore.longRide(7);
     c.handle({"t" => "wq"});
     c.rideSent(true);
     c.rideSent(false);
@@ -798,7 +801,7 @@ function coreRidePartRetries(logger as Logger) as Boolean {
 function coreRidePartReportsFailure(logger as Logger) as Boolean {
     var h = new FakeHost();
     var c = TestCore.loaded(h);
-    TestCore.longRide(13);
+    TestCore.longRide(7);
     c.handle({"t" => "wq"});
     c.rideSent(true);
     c.rideSent(true);
@@ -827,7 +830,7 @@ function coreRidePartReportsFailure(logger as Logger) as Boolean {
 function coreRidePartSilentReported(logger as Logger) as Boolean {
     var h = new FakeHost();
     var c = TestCore.loaded(h);
-    TestCore.longRide(13);
+    TestCore.longRide(7);
     c.handle({"t" => "wq"});
     c.rideSent(true);
     TestCore.run(c, h, WatchCore.RIDE_WAIT_MS - 500);
@@ -838,6 +841,63 @@ function coreRidePartSilentReported(logger as Logger) as Boolean {
     var wf = (h.last("hi") as Dictionary)["wf"] as Array;
     Test.assertEqual(wf[0], 2);
     Test.assert("s".equals(wf[2]));
+    TestCore.done();
+    return true;
+}
+
+//! Feld 2026-11-29 (fēnix 6S, Out Of Memory in `sendRidePart`): Beim
+//! Beenden geht die Route aus dem Speicher, BEVOR die Fahrt hinübergeht.
+(:test)
+function coreQuitReleasesRouteBeforeRide(logger as Logger) as Boolean {
+    var h = new FakeHost();
+    var c = TestCore.loaded(h);
+    c.startKey();
+    TestCore.fixes(c, h, 0, 30);
+    Test.assert("t".equals(c.route.id));
+    c.quit();
+    Test.assert(h.kinds[h.kinds.size() - 1] == WatchCore.SEND_RIDE);
+    Test.assert("-".equals(c.route.id));
+    Test.assert(c.tracker.route == c.route);
+    // Der Rest des Zugehens läuft auf dem Platzhalter weiter.
+    c.rideSent(true);
+    c.handle({"t" => "wk", "id" => RideLog.queuedIds()[0]});
+    TestCore.run(c, h, WatchCore.ENDED_SHOW_MS + 500);
+    Test.assert(h.exited);
+    TestCore.done();
+    return true;
+}
+
+//! Ist zu wenig Speicher frei, wartet ein Teil der Fahrt wie nach einem
+//! Fehler, statt die Uhr abstürzen zu lassen; reicht er wieder, geht
+//! derselbe Teil. Bleibt er knapp, sagt das nächste „hallo" `m`.
+(:test)
+function coreRidePartWaitsForMemory(logger as Logger) as Boolean {
+    var h = new FakeHost();
+    var c = TestCore.loaded(h);
+    TestCore.longRide(7);
+    h.mem = RideLog.need(0) - 1;
+    c.handle({"t" => "wq"});
+    Test.assertEqual(TestCore.parts(h), "");
+    Test.assert(c.tx != null);
+    h.mem = 100000;
+    TestCore.run(c, h, WatchCore.PART_RETRY_MS + 250);
+    Test.assertEqual(TestCore.parts(h), "0");
+    c.rideSent(true);
+    Test.assertEqual(TestCore.parts(h), "0,1");
+    // Teil 3 findet nie genug.
+    h.mem = RideLog.need(2) - 1;
+    c.rideSent(true);
+    for (var i = 0; i < WatchCore.PART_TRIES; i++) {
+        TestCore.run(c, h, WatchCore.PART_RETRY_MS + 250);
+    }
+    Test.assertEqual(TestCore.parts(h), "0,1");
+    Test.assert(c.tx == null);
+    Test.assertEqual(RideLog.queue().size(), 1);
+    c.handle({"t" => "q"});
+    var wf = (h.last("hi") as Dictionary)["wf"] as Array;
+    Test.assertEqual(wf[0], 3);
+    Test.assertEqual(wf[1], 3);
+    Test.assert("m".equals(wf[2]));
     TestCore.done();
     return true;
 }

@@ -690,6 +690,18 @@
       "uhr": "coreRidePartSilentReported"
     },
     {
+      "id": "694.1",
+      "erwartung": "Beim Beenden geht die Route samt Details und Ansicht aus dem Speicher, bevor die Fahrt hinübergeht (Feld 2026-11-29: Out Of Memory in `sendRidePart` an der fēnix 6S).",
+      "uhr": "coreQuitReleasesRouteBeforeRide"
+    },
+    {
+      "id": "694.2",
+      "erwartung": "Reicht der freie Speicher nicht für einen Teil der Fahrt (`RideLog.need`), wartet der Teil wie nach einem Fehler; nach PART_TRIES nennt das hallo ihn mit Art `m`, die Fahrt bleibt.",
+      "uhr": "coreRidePartWaitsForMemory",
+      "handy": "#694: zu wenig Speicher auf der Uhr steht im hallo",
+      "konstant": ["CHUNKS_PER_MSG = 3"]
+    },
+    {
       "id": "664.1",
       "erwartung": "Ein Fix nahe der Rückfahrt (40 m neben dem Hinweg) springt nicht; erst drei Fixe, die 50 m auf ihr vorankommen, nehmen sie — auf Uhr und Handy dieselbe Regel.",
       "uhr": "farPartOnlyOnceRidden",
@@ -1307,7 +1319,9 @@
             "527.7",
             "666.1",
             "666.2",
-            "666.3"
+            "666.3",
+            "694.1",
+            "694.2"
           ],
           "geraet": "#666: welche Art (`e` oder `s`) die fēnix 6S am iPhone meldet"
         }

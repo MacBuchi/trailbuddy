@@ -169,7 +169,7 @@ void main() {
           't': 'hi',
           'wf': [3, 3, 'e'],
         }),
-        (part: 3, of: 3, silent: false),
+        (part: 3, of: 3, silent: false, memory: false),
       );
       expect(
         watchRideFailureOf({
@@ -179,6 +179,16 @@ void main() {
         isTrue,
       );
       expect(watchRideFailureOf({'t': 'hi'}), isNull);
+    });
+
+    test('#694: zu wenig Speicher auf der Uhr steht im hallo', () {
+      expect(
+        watchRideFailureOf({
+          't': 'hi',
+          'wf': [3, 3, 'm'],
+        }),
+        (part: 3, of: 3, silent: false, memory: true),
+      );
       expect(
         watchRideFailureOf({
           't': 'hi',
@@ -197,7 +207,8 @@ void main() {
       final app = File('garmin/source/WatchCore.mc').readAsStringSync();
       expect(app, contains('msg["wf"] = wf'));
       expect(app, contains('"wf", [txP + 1, RideLog.messageCount(e), how]'));
-      expect(app, contains('failed(e, "e")'));
+      expect(app, contains('partFailed(e, "e")'));
+      expect(app, contains('partFailed(e, "m")'));
       expect(app, contains('failed(e, "s")'));
     });
 

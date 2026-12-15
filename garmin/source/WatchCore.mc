@@ -808,6 +808,10 @@ class WatchCore {
         // es auf `rs` begann, speichert oder verwirft es genauso.
         if (started) { toPhone({"t" => "re", "k" => keep}); }
         var id = route.id;
+        // Route, Details und Ansicht gehen vor der Fahrt aus dem Speicher:
+        // Eine Nachricht der Fahrt daneben war an der fēnix 6S zu viel
+        // (Out Of Memory in `sendRidePart`, Feld 2026-11-29, #694).
+        release();
         if (tellPhone && wait == 0 && _host.connected() && id.equals(PhoneRoute.currentId())) {
             showEnd(note != null ? note : str(Rez.Strings.NavEnded));
             armExit(END_WAIT_MS);
@@ -816,6 +820,19 @@ class WatchCore {
         }
         if (note != null) { showEnd(note); }
         endSent();
+    }
+
+    //! Beim Zugehen: Route, Verfolgung und Ansicht auf den Platzhalter, die
+    //! Werte des Handys und die Buddys weg. Die Fahrt (Zahlen, Spur) bleibt.
+    hidden function release() as Void {
+        var p = placeholder();
+        ui.forget(p);
+        route = p;
+        tracker = new NavTracker(p);
+        pendingId = null;
+        swapAt = 0;
+        _nv = null;
+        _buddies = null;
     }
 
     //! Nach dem Ende („beendet" ist beim Handy oder ging nicht): die
@@ -885,6 +902,13 @@ class WatchCore {
             showEnd(str(Rez.Strings.RideSending) + " · " + (txP + 1) + "/" + RideLog.messageCount(e));
             armExit(RIDE_WAIT_MS);
         }
+        // Zu wenig frei: warten wie nach einem Fehler, statt abzustürzen —
+        // die Fahrt bleibt in der Warteschlange.
+        if (_host.freeMemory() < RideLog.need(txP)) {
+            ev(60); // Übertragung: Fahrt wartet auf Speicher
+            partFailed(e, "m");
+            return;
+        }
         send(RideLog.message(e, txP), SEND_RIDE);
     }
 
@@ -895,20 +919,7 @@ class WatchCore {
         if (e == null || _retryAt != 0) { return; }
         ev(ok ? 58 : 59); // Übertragung: Fahrt
         if (!ok) {
-            if (_txTry < PART_TRIES) {
-                // Gleich noch einmal — dieselbe Nachricht, nicht von vorn.
-                _txTry++;
-                _retryAt = now + PART_RETRY_MS;
-                if (closing) { armExit(RIDE_WAIT_MS); }
-                pace();
-                return;
-            }
-            failed(e, "e");
-            tx = null;
-            if (closing) {
-                showEnd(str(Rez.Strings.RideWaits));
-                armExit(QUEUED_SHOW_MS);
-            }
+            partFailed(e, "e");
             return;
         }
         txP++;
@@ -918,8 +929,28 @@ class WatchCore {
         if (txP < RideLog.messageCount(e)) { sendRidePart(); }
     }
 
+    //! Ein Teil ging nicht ([how] wie bei [failed]): gleich noch einmal —
+    //! dieselbe Nachricht, nicht von vorn —, nach [PART_TRIES] gibt die
+    //! Uhr auf, und die Fahrt wartet.
+    hidden function partFailed(e as Array, how as String) as Void {
+        if (_txTry < PART_TRIES) {
+            _txTry++;
+            _retryAt = now + PART_RETRY_MS;
+            if (closing) { armExit(RIDE_WAIT_MS); }
+            pace();
+            return;
+        }
+        failed(e, how);
+        tx = null;
+        if (closing) {
+            showEnd(str(Rez.Strings.RideWaits));
+            armExit(QUEUED_SHOW_MS);
+        }
+    }
+
     //! Die Fahrt [e] kam nicht ganz hinüber: Teil, Zahl der Teile und Art
-    //! (`e` Fehler von Garmin Connect, `s` keine Antwort) für das nächste
+    //! (`e` Fehler von Garmin Connect, `s` keine Antwort, `m` zu wenig
+    //! Speicher auf der Uhr) für das nächste
     //! „hallo" (#666) — die Ursache sieht man sonst nur auf der Uhr.
     hidden function failed(e as Array, how as String) as Void {
         PhoneRoute.store("wf", [txP + 1, RideLog.messageCount(e), how]);

@@ -23,7 +23,8 @@ import Toybox.Lang;
 //!                  5 Trail behalten, 6 Trail verwerfen, 7 Route beenden
 //!   3/4 vom Handy  Art nach [IN_T] (Stelle / 3; ab 8 Art 4, unbekannt 4.7)
 //!   5/6 ans Handy  Art nach [OUT_T] (ebenso; ab 8 Art 6, unbekannt 6.7)
-//!   7 Übertragung  0 Ende ab, 1 Ende nicht, 2 Fahrt ab, 3 Fahrt nicht
+//!   7 Übertragung  0 Ende ab, 1 Ende nicht, 2 Fahrt ab, 3 Fahrt nicht,
+//!                  4 Fahrt wartet auf Speicher (#694)
 //!   8 Stand        0 bereit, 1 Aufnahme, 2 Pause (nach START), 3 freie
 //!                  Fahrt, 4 Route geladen, 5 geht zu, 6 Routenwechsel,
 //!                  7 Lader wartet
