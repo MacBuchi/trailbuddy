@@ -2,6 +2,12 @@
 
 *Was ist neu — in Alltagssprache, nach Themen. Jeder Block nennt seine Versionen.*
 
+## Neue Bausteine unter der Haube
+
+*Version 0.213.1, 2026-12-15*
+
+Neun Bibliotheken der App sind auf dem neuesten Stand, darunter die Karte, die Anmeldung und der Standort. Der Quellenhinweis unten links auf der Karte sieht jetzt in beiden Kartenarten gleich aus: ein „i“, das die Quellen aufklappt.
+
 ## Neue Fahrten von der Uhr fallen auf
 
 *Version 0.213.0, 2026-12-15*

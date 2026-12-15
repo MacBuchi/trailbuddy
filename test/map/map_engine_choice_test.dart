@@ -110,10 +110,10 @@ void main() {
     final native = File(
       'lib/features/map/map_view/maplibre_map_view.dart',
     ).readAsStringSync();
-    expect(classic, contains('RichAttributionWidget('));
-    expect(classic, isNot(contains('AttributionAlignment.bottomRight')));
-    // MapLibre: der eigene, entdoppelte Hinweis (MapAttribution steht
-    // unten links), nicht der des Pakets.
+    // Beide: der eigene, entdoppelte Hinweis (MapAttribution steht
+    // unten links), nicht der des Pakets (in flutter_map seit 8.4 veraltet).
+    expect(classic, contains('MapAttribution('));
+    expect(classic, isNot(contains('RichAttributionWidget(')));
     expect(native, contains('MapAttribution('));
     expect(native, isNot(contains('ml.SourceAttribution(')));
   });

@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## Updated building blocks under the hood
+
+*Version 0.213.1, 2026-12-15*
+
+Nine of the app's libraries are up to date, among them the map, sign-in and location. The source note at the bottom left of the map now looks the same in both map types: an “i” that opens the sources.
+
 ## New rides from the watch stand out
 
 *Version 0.213.0, 2026-12-15*
