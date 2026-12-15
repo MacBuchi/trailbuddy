@@ -24,6 +24,7 @@ import '../features/profile/profile_screen.dart';
 import '../features/profile/dev_screen.dart';
 import '../features/garmin/watch_shelf_actions.dart' show WatchShelfScreen;
 import '../features/offline_areas/areas_screen.dart';
+import '../features/garmin/new_watch_rides.dart';
 import '../features/rides/airtime_providers.dart' show AirtimeSyncTrigger;
 import '../features/rides/rides_screen.dart';
 import '../features/routing/nav_providers.dart' show navigationProvider;
@@ -443,8 +444,8 @@ class AppShell extends ConsumerWidget {
                       CoachAnchor(
                         id: NavCoach.profile,
                         child: NavigationDestination(
-                          icon: const Icon(Icons.person_outline),
-                          selectedIcon: const Icon(Icons.person),
+                          icon: const ProfileNavIcon(selected: false),
+                          selectedIcon: const ProfileNavIcon(selected: true),
                           label: context.l10n.tabProfile,
                         ),
                       ),
@@ -453,6 +454,27 @@ class AppShell extends ConsumerWidget {
                 ),
         ),
       ),
+    );
+  }
+}
+
+/// Das Symbol des Reiters „Profil" — mit der Zahl der Fahrten, die in
+/// dieser Sitzung von der Uhr kamen und noch niemand in „Meine Fahrten"
+/// gesehen hat (#677), wie die Nachrichten am Reiter „Buddys".
+class ProfileNavIcon extends ConsumerWidget {
+  const ProfileNavIcon({super.key, required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unseen = ref.watch(newWatchRidesProvider).unseen;
+    final icon = Icon(selected ? Icons.person : Icons.person_outline);
+    if (unseen == 0) return icon;
+    return Badge(
+      key: const Key('profile-new-rides-badge'),
+      label: Text('$unseen'),
+      child: icon,
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../garmin/new_watch_rides.dart';
 import '../../l10n/l10n.dart';
 import '../../core/app_colors.dart';
 import '../../core/app_distribution.dart';
@@ -167,6 +168,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               icon: Icons.directions_bike,
               title: l.profileRidesTitle,
               value: l.profileRidesValue,
+              // Neue Fahrten von der Uhr in dieser Sitzung (#677).
+              badge: ref.watch(newWatchRidesProvider).unseen,
               onTap: () => context.push('/profile/rides'),
             ),
             // #119: eigene Angaben, die älter als 30 Tage sind — nur, wenn

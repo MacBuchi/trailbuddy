@@ -85,6 +85,15 @@ oben“ können in eine andere Teildatei zeigen — der Index sagt, in welche.
   im Hintergrund darf der Dienst mit Standort nicht starten (Messung 8.7,
   Logcat `TB-GARMIN rs:`). Gegenprobe: drei Tests in
   `watch_ride_test.dart`, einer in `ride_store_test.dart`.
+  **Neu bis zum Neustart** (#677, seit 0.213.0,
+  `garmin/new_watch_rides.dart`): Die Inbox merkt nach `saved` die
+  Startzeit (UTC, nicht die Kennung — der Fake vergibt andere als die
+  Ablage). Zahl an `ProfileNavIcon` und der Zeile „Meine Fahrten", bis
+  `RidesScreen` offen war (`seen()` im `listenManual`, per Mikroaufgabe:
+  der Rückruf kommt mitten im Aufbau); Punkt `ride-new-<id>` an der
+  Fahrt bis zum Neustart. Gegenproben 2026-12-15: ohne `add` in der
+  Inbox und ohne `seen()` je ein Test rot
+  (`new_watch_ride_flow_test.dart`, `watch_ride_test.dart`).
 - **Bildschirm an während der Fahrt** (#445, seit 0.156.0): Sonnen-Knopf
   über der Fahne (`ride-screen-button`, nur mit `ScreenAwake.supported`),
   gemerkt in `Settings.rideKeepScreenOn`, **ab Werk aus** (in der Tasche

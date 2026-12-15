@@ -706,7 +706,11 @@ Entscheidung 5. Gebaut in `garmin/source/RideLog.mc` (Uhr),
   bei der vorhandenen — quittiert wird trotzdem. Sonst als übernommene
   Fahrt in „Meine Fahrten" (`source: watch`, „Von der Uhr", Rad des
   Fahrerprofils), mit der Leiste „Fahrt von der Uhr übernommen ·
-  Ansehen". Ohne Anmeldung oder wenn das Ablegen scheitert, quittiert es
+  Ansehen". **Neu bis zum Neustart** (#677, seit 0.213.0,
+  `new_watch_rides.dart`): eine Zahl am Reiter „Profil" und an „Meine
+  Fahrten", bis die Liste offen war, und ein Punkt in der Marke an der
+  Fahrt, bis die App neu startet — nur im Speicher, wie eine Nachricht
+  eines Buddys. Ohne Anmeldung oder wenn das Ablegen scheitert, quittiert es
   nicht: Die Fahrt bleibt auf der Uhr. Eine unlesbare Fahrt wird
   quittiert — sie belegte die Uhr sonst für immer.
 - **Danach ist sie eine Fahrt wie jede andere** (A3): zerlegen, exportieren,

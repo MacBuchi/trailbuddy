@@ -3354,6 +3354,10 @@
   "@ridesFromWatch": {
     "description": "Zeile unter einer Fahrt, die die Garmin-Uhr aufgezeichnet hat."
   },
+  "ridesNewFromWatch": "Neu von der Uhr",
+  "@ridesNewFromWatch": {
+    "description": "Vorlesetext am Punkt einer Fahrt, die in dieser Sitzung von der Uhr kam (#677)."
+  },
   "watchRideSaved": "Fahrt von der Uhr übernommen",
   "@watchRideSaved": {
     "description": "Leiste, wenn eine Fahrt von der Garmin-Uhr in „Meine Fahrten“ abgelegt wurde."

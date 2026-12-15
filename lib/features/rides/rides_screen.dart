@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/app_colors.dart';
 import '../../core/errors.dart';
 import '../../core/geo.dart';
 import '../../core/gpx_share.dart';
@@ -29,6 +30,7 @@ import '../routing/route_profile.dart';
 import '../trails/gpx_writer.dart';
 import 'ride_export.dart';
 import 'ride_profile_guess.dart';
+import '../garmin/new_watch_rides.dart';
 import '../garmin/watch_shelf_actions.dart'
     show putOnWatch, watchShelfAvailableProvider;
 import '../routing/nav_sections.dart' show navSectionsOfLine;
@@ -54,6 +56,20 @@ class _RidesScreenState extends ConsumerState<RidesScreen> {
   final _gone = <String>{};
 
   bool get _selecting => _selected.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    // Die Liste ist offen: Die Zahl der neuen Fahrten von der Uhr geht
+    // (#677), auch für eine, die ankommt, während sie offen ist. Nicht
+    // im Rückruf selbst — der kommt mitten im Aufbau.
+    ref.listenManual(newWatchRidesProvider, (_, next) {
+      if (next.unseen == 0) return;
+      Future.microtask(() {
+        if (mounted) ref.read(newWatchRidesProvider.notifier).seen();
+      });
+    }, fireImmediately: true);
+  }
 
   void _toggle(String id) => setState(
     () => _selected.contains(id) ? _selected.remove(id) : _selected.add(id),
@@ -456,11 +472,7 @@ class _RideTile extends ConsumerWidget {
               selected ? Icons.check_circle : Icons.radio_button_unchecked,
               key: ValueKey('ride-check-${ride.id}'),
             )
-          : Icon(
-              planned
-                  ? Icons.route_outlined
-                  : (ride.fromWatch ? Icons.watch : Icons.directions_bike),
-            ),
+          : _RideIcon(ride),
       title: Text(
         planned
             ? (ride.name ?? l.ridesPlannedFallback)
@@ -688,6 +700,33 @@ class _ProfileChip extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Das Symbol einer Fahrt; eine neue von der Uhr (#677) trägt einen Punkt in
+/// der Marke, bis die App neu startet.
+class _RideIcon extends ConsumerWidget {
+  const _RideIcon(this.ride);
+
+  final Ride ride;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final icon = Icon(
+      ride.planned
+          ? Icons.route_outlined
+          : (ride.fromWatch ? Icons.watch : Icons.directions_bike),
+    );
+    if (!ref.watch(newWatchRidesProvider).isNew(ride)) return icon;
+    return Semantics(
+      label: context.l10n.ridesNewFromWatch,
+      child: Badge(
+        key: ValueKey('ride-new-${ride.id}'),
+        backgroundColor: AppColors.brand,
+        smallSize: 9,
+        child: icon,
       ),
     );
   }
