@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## “Easy” prefers cycleways
+
+*Version 0.211.0, 2026-12-15*
+
+In the “Easy” style, a route now clearly prefers a cycleway over a small road, even when the cycleway is a little longer.
+
 ## Bigger trail rings where there is more to ride
 
 *Version 0.210.0, 2026-12-15*

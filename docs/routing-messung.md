@@ -651,6 +651,24 @@ liegt — die Anfahrt aus dem Tal, für die der Stil gedacht ist, misst erst
 das Gerät. Die steilen Meter bei 2 km bleiben +7 %: Wo der Stil einem
 Wanderweg ausweicht, liegt die Ausweichstraße oft an derselben Flanke.
 
+### Radweg 0,8 (#651, gemessen 2026-12-15, lokal, öffentliche Daten)
+
+*Derselbe Lauf (`tool/route_measure.py tirol --frames 3`), neue Spalte
+„davon Radweg" (Anteil an der ganzen Länge). Vorher war der Radweg im
+Stil so teuer wie die Nebenstraße (1,0), im MTB-Stil kostet die
+Nebenstraße 1,2 — „Bequem" nahm WENIGER Radweg als der MTB-Stil.*
+
+| Luftlinie | MTB | Bequem 1,0 (vorher) | **Bequem 0,8** | bergauf Bequem vorher → nachher |
+|---|---|---|---|---|
+| ~1 km | 5 % | 3 % | **4 %** | 10 858 → 10 854 hm |
+| ~2 km | 2 % | 2 % | **2 %** | 18 914 → 18 914 hm |
+| ~4 km | 8 % | 7 % | **8 %** | 29 011 → 29 013 hm |
+
+Kleine Wirkung, gleiche Höhenmeter, längster Umweg unverändert 39 %:
+Zwischen zwei Trailköpfen in Tirol liegt selten ein Radweg (siehe oben).
+Die Anfahrt aus dem Tal, für die der Stil gedacht ist, zeigt erst das
+Gerät.
+
 ### An eigenen Anfahrten (gemessen 2026-10-16, lokal)
 
 *`tool/route_measure.py rides` an den 30 Strava-Fahrten von #213

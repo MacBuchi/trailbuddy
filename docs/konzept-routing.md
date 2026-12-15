@@ -306,7 +306,10 @@ Fahrdaten").
 2026-10-15/16: klein, nur die Anfahrt, Name „Bequem"). Kein drittes Rad:
 Tempo, Steigraten und Kalibrierung bleiben die von Bio oder E-Bike, die
 angezeigte Zeit auch. Der Stil ersetzt nur Kosten: Aufschläge je Klasse
-in beide Richtungen — Radweg, Nebenstraße, Zufahrt 1,0; Forstweg 1,15;
+in beide Richtungen — Radweg 0,8 (seit #651, Feldwunsch 2026-11-25:
+Radwege bevorzugen; vorher 1,0 wie die Nebenstraße, und der MTB-Stil mit
+Nebenstraße 1,2 bevorzugte Radwege stärker als „Bequem"), Nebenstraße,
+Zufahrt 1,0; Forstweg 1,15;
 Landstraße 1,3; Hauptstraße 2,0; Bundesstraße 4,0; Fußweg 2,5; Wanderweg
 3,0; Stufen 6,0 —, jeder Höhenmeter kostet seine Steigzeit **1,5-mal**
 noch einmal, steile Rampen zählen immer voll und auf Asphalt wie
