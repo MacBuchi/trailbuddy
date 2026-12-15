@@ -30,6 +30,12 @@ class NavView extends WatchUi.View {
     static const BAND_W = 8;
     static const TRAIL_W = 4;
     static const DONE_W = 3;
+    // Das verblassende Band (#660): Stufen in Routenmetern voraus, Breiten.
+    static const FADE_NEAR_M = 150.0;
+    static const FADE_FAR_M = 400.0;
+    static const MID_EDGE_W = 10;
+    static const MID_BAND_W = 6;
+    static const FAR_W = 4;
     static const BRANCH_W = 3;
     //! Abstand der zwei Spalten der Zahlenseiten von der Mitte. Mit 36
     //! liefen „HÖHE"/„ZUM TRAIL" ineinander und über den Trennstrich
@@ -1037,12 +1043,30 @@ class NavView extends WatchUi.View {
         range(dc, 0, at, 0);
         seg(dc, xs[at], ys[at], mx, my, 0);
 
+        // Voraus verblasst das Band in drei Stufen (#660, wie das Band der
+        // Folgeansicht am Handy, aber stärker — MIP hat keine Deckkraft):
+        // bis FADE_NEAR_M voll, bis FADE_FAR_M blass mit Lime als Rand,
+        // dahinter nur ein schmaler Strich. Gezeichnet von hinten nach vorn:
+        // Wo die Route sich kreuzt, liegt die nächste Durchfahrt oben.
+        var near = _route.segmentAt(s.alongM + FADE_NEAR_M) + 1;
+        var far = _route.segmentAt(s.alongM + FADE_FAR_M) + 1;
+        if (near < at + 1) { near = at + 1; }
+        if (far < near) { far = near; }
+        dc.setColor(TbColors.ROUTE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(FAR_W);
+        range(dc, far, n - 1, FAR_W / 2);
+        for (var pass = 0; pass < 2; pass++) {
+            var width = pass == 0 ? MID_EDGE_W : MID_BAND_W;
+            dc.setColor(pass == 0 ? TbColors.ROUTE : TbColors.ROUTE_PALE, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(width);
+            range(dc, near, far, width / 2);
+        }
         for (var pass = 0; pass < 2; pass++) {
             var width = pass == 0 ? EDGE_W : BAND_W;
             dc.setColor(pass == 0 ? TbColors.ROUTE_EDGE : TbColors.ROUTE, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(width);
             seg(dc, mx, my, xs[at + 1], ys[at + 1], width / 2);
-            range(dc, at + 1, n - 1, width / 2);
+            range(dc, at + 1, near, width / 2);
         }
 
         dc.setPenWidth(TRAIL_W);
@@ -1349,10 +1373,22 @@ class NavView extends WatchUi.View {
     }
 
     //! Abseits schlägt alles: die Fläche in Warnfarbe, der Abstand groß.
+    //! Die Zeile muss in die Sehne der Karte auf Höhe ihrer Grundlinie
+    //! passen (#661: „ABSEITS · OHNE HANDY" lief auf der fēnix 6S links und
+    //! rechts hinaus): erst kleiner, dann die Kurzfassung.
     hidden function drawOffField(dc as Dc, s as NavState, w as Number) as Void {
         field(dc, w, FIELD_Y, TbColors.WARNING);
         dc.setColor(TbColors.TEXT_ON_FIELD, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, FIELD_Y + /*L:field_line1_dy*/2, /*F:off_title*/Graphics.FONT_TINY, noPhone ? str(Rez.Strings.OffNoPhone) : _offRoute, Graphics.TEXT_JUSTIFY_CENTER);
+        var y = FIELD_Y + /*L:field_line1_dy*/2;
+        var title = noPhone ? str(Rez.Strings.OffNoPhone) : _offRoute;
+        var font = /*F:off_title*/Graphics.FONT_TINY;
+        if (dc.getTextWidthInPixels(title, font) > chordAround(w / 2, TbRing.MAP_R, y + Graphics.getFontAscent(font))) {
+            font = /*F:off_title_2*/Graphics.FONT_XTINY;
+            if (noPhone && dc.getTextWidthInPixels(title, font) > chordAround(w / 2, TbRing.MAP_R, y + Graphics.getFontAscent(font))) {
+                title = str(Rez.Strings.OffNoPhoneShort);
+            }
+        }
+        dc.drawText(w / 2, y, font, title, Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(w / 2, FIELD_Y + /*L:field_line2_dy*/24, /*F:off_value*/Graphics.FONT_SMALL, meters(s.offM), Graphics.TEXT_JUSTIFY_CENTER);
     }
 

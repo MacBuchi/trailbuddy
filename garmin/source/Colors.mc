@@ -10,6 +10,9 @@ module TbColors {
     const TEXT = 0x000000;      // text 131A16
     const ROUTE = 0xAAFF55;     // routeBand = brand B6F04A
     const ROUTE_EDGE = 0x55AA00; // routeEdge 4F8A10
+    // Das Band 150 bis 400 m voraus, eine Stufe blasser (#660): Am Handy
+    // verblasst es über Deckkraft, MIP kennt keine.
+    const ROUTE_PALE = 0xAAFFAA;
     const S0 = 0x005500;        // mapGrades.s0 1F7A3A
     const S1 = 0x0055AA;        // mapGrades.s1 1F6FD1
     const S2 = 0xAA0000;        // mapGrades.s2 C62828

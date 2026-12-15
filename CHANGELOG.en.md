@@ -2,6 +2,12 @@
 
 *What's new — in plain words, by topic. Each block names its versions. This English list starts with version 0.120.0; the German CHANGELOG.md describes all earlier versions.*
 
+## The watch shows which way to go
+
+*Version 0.212.0 (watch app 1.13.0), 2026-12-15*
+
+On the watch, the route ahead now fades in steps like in the app, only stronger: the next 150 metres as a wide band, up to 400 metres paler, and beyond that just a thin line. At a junction or where the route comes back, you can see which part comes next. And the "off route" banner now fits on small round watches too: if the text is too long, the watch uses a smaller font and, without the phone, the short form "OFF ROUTE · SOLO".
+
 ## “Easy” prefers cycleways
 
 *Version 0.211.0, 2026-12-15*

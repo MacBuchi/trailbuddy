@@ -65,7 +65,12 @@ dunkle Infofläche, „Was kommt als Nächstes?" statt „Wie weit noch?".
   das GPS die Richtung nicht. Die eigene Position steht im unteren Teil
   der Karte (y 128 von 240), damit mehr voraus zu sehen ist; der
   gefahrene Teil ist eine dünne Linie in Moos (Design 2, „B+"). Am
-  Rand ein „N" für Norden.
+  Rand ein „N" für Norden. **Voraus verblasst das Band** (#660,
+  Betreiber 2026-11-27: „auf MIP noch stärker als am Handy"): MIP hat
+  keine Deckkraft, also drei Stufen — bis 150 m das volle Band, bis
+  400 m ein blasses Band mit Rand in Lime, dahinter ein Strich von 4 px.
+  Gezeichnet von hinten nach vorn: Kreuzt sich die Route, liegt die
+  nächste Durchfahrt oben.
 - **Die Trails der Route in ihrer Farbe** (S-Grad, Design 2), am
   Trailkopf voraus ihr Schild als Form (○ ● ■ ◆, Design 6): auf MIP
   die nächste der 64 Farben zu `AppColors.mapGrades`; geprüft am Gerät,

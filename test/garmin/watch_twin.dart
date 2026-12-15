@@ -345,6 +345,7 @@ class TwinScene {
     this.storageFull = false,
     this.trails = 6,
     this.loaderText,
+    this.noPhone = false,
   });
 
   final String name;
@@ -366,6 +367,9 @@ class TwinScene {
 
   /// Schlüssel des Laders (Loading, RouteComing, RideWaits, NavEnded …).
   final String? loaderText;
+
+  /// Abseits ohne Handy (#661): „ABSEITS · OHNE HANDY" statt „ABSEITS".
+  final bool noPhone;
 }
 
 /// Die längsten Werte, die eine Fahrt vernünftig bringt (#511: „längster
@@ -662,8 +666,16 @@ class WatchTwin {
     final cx = w ~/ 2;
     final py = l.v('pos_y');
     canvas.line(cx, py, cx - 30, w, 3, col('ROUTE_EDGE'));
-    canvas.line(cx, py, cx + 20, 0, 12, col('ROUTE_EDGE'));
-    canvas.line(cx, py, cx + 20, 0, 8, col('ROUTE'));
+    // Das verblassende Band (#660), wie `drawRoute` von hinten nach vorn:
+    // schmal, blass mit Lime-Rand, voll. Schematisch nach Anteil der
+    // Strecke bis zum Rand, nicht nach Metern.
+    double x(double t) => cx + 20 * t;
+    double y(double t) => py * (1 - t);
+    canvas.line(x(0.8), y(0.8), x(1), y(1), 4, col('ROUTE'));
+    canvas.line(x(0.45), y(0.45), x(0.8), y(0.8), 10, col('ROUTE'));
+    canvas.line(x(0.45), y(0.45), x(0.8), y(0.8), 6, col('ROUTE_PALE'));
+    canvas.line(cx, py, x(0.45), y(0.45), 12, col('ROUTE_EDGE'));
+    canvas.line(cx, py, x(0.45), y(0.45), 8, col('ROUTE'));
     final t0 = trail ? py : py - 50;
     canvas.line(
       cx + 20 * (py - t0) / py,
@@ -1160,14 +1172,19 @@ class WatchTwin {
         }
         if (off) {
           field(col('WARNING'));
-          text(
-            'off_title',
-            cx,
-            l1,
-            'off_title',
-            s['OffRoute']!,
-            col('TEXT_ON_FIELD'),
-          );
+          // Wie `drawOffField`: kleiner, wenn die Zeile nicht in die
+          // Sehne der Karte auf Höhe ihrer Grundlinie passt (#661).
+          var title = sc.noPhone ? s['OffNoPhone']! : s['OffRoute']!;
+          var titleFont = 'off_title';
+          int room(String font) =>
+              chordAround(cx, l.v('map_r'), l1 + f(font).ascent);
+          if (f(titleFont).width(title) > room(titleFont)) {
+            titleFont = 'off_title_2';
+            if (sc.noPhone && f(titleFont).width(title) > room(titleFont)) {
+              title = s['OffNoPhoneShort']!;
+            }
+          }
+          text('off_title', cx, l1, titleFont, title, col('TEXT_ON_FIELD'));
           text(
             'off_value',
             cx,
@@ -1463,6 +1480,7 @@ const kTwinScenes = <TwinScene>[
     rec: TwinRec.paused,
   ),
   TwinScene('abseits', TwinPhase.offRoute),
+  TwinScene('abseits_ohne_handy', TwinPhase.offRoute, noPhone: true),
   TwinScene('handy_gps', TwinPhase.map, phone: true, rec: TwinRec.idle),
   TwinScene('frage', TwinPhase.map, ask: true, rec: TwinRec.idle),
   TwinScene(
