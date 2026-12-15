@@ -15,6 +15,7 @@ import '../finite_camera_constraint.dart';
 import '../online_map.dart';
 import '../way_layer.dart';
 import 'line_labels.dart';
+import 'map_attribution.dart';
 import 'route_ribbon_layer.dart';
 import 'map_view.dart';
 import '../../../l10n/l10n.dart';
@@ -385,19 +386,16 @@ class _FlutterMapViewState extends ConsumerState<FlutterMapView>
             ),
           ),
         // Steht links die Werkzeugleiste, rückt der Hinweis neben sie.
-        Padding(
-          padding: EdgeInsets.only(left: config.bottomLeftInset),
-          child: RichAttributionWidget(
-            // Links wie bei MapLibre: rechts stehen die Knöpfe (seit 0.27.0).
-            alignment: AttributionAlignment.bottomLeft,
-            animationConfig: const ScaleRAWA(),
-            attributions: [
-              TextSourceAttribution(context.l10n.mapAttributionOsm),
-              const TextSourceAttribution('Protomaps', prependCopyright: false),
-              for (final text in config.attributions)
-                TextSourceAttribution(text, prependCopyright: false),
-            ],
-          ),
+        // Derselbe Hinweis wie bei MapLibre (seit 0.213.1): Das
+        // `RichAttributionWidget` des Pakets ist seit flutter_map 8.4
+        // veraltet.
+        MapAttribution(
+          lines: {
+            '© ${context.l10n.mapAttributionOsm}',
+            'Protomaps',
+            ...config.attributions,
+          }.toList(),
+          leftInset: config.bottomLeftInset,
         ),
       ],
     );
