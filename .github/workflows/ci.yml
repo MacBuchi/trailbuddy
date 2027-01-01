@@ -40,7 +40,7 @@ jobs:
           python3 tool/session_status.py --self-test
           python3 tool/context_nudge.py --self-test
           sh -n tool/dart_mcp.sh
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           flutter-version: 3.47.5
@@ -115,7 +115,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           flutter-version: 3.47.5
@@ -152,7 +152,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           flutter-version: 3.47.5
@@ -218,7 +218,7 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "Nichts für iOS geändert — Build im Simulator übersprungen (läuft nach dem Merge auf main)." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         if: steps.scope.outputs.run == 'true'
         with:
           channel: stable
@@ -296,7 +296,7 @@ jobs:
         env:
           BASE_REF: origin/${{ github.base_ref || 'main' }}
         run: bash tool/patch_guard.sh
-      - uses: supabase/setup-cli@d239d1052f6f024a8d746d7e5aeddead63b9cb53 # v3.1.0
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: 2.109.1
       - name: Lokalen Supabase-Stack starten
